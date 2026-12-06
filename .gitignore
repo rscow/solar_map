@@ -3,3 +3,5 @@ __pycache__/
 .validation-browser/
 .env.local
 .vercel/
+.vercel
+.env*
