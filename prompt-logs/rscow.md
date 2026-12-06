@@ -112,3 +112,21 @@
 
 **Summary of response:** Recorded the choice to derive a range from NSRDB scenarios and to research a shading mapping for team approval. Identified that the shading categories need an explicit, non-double-counting interpretation before implementation.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-06 15:55 (local time)
+**Prompt:**
+> range_method=p10_p90
+> shading_policy=default_loss_disclose
+> other_details=
+
+**Summary of response:** Confirmed the multi-year P10/P90 approach and the PVWatts default-loss treatment, with qualitative shading categories disclosed but not separately applied.
+**Files changed:** spec.md, prompt-logs/rscow.md
+
+## 2026-12-06 15:55 (local time)
+**Prompt:**
+> range_method=p10_p90
+> shading_policy=default_loss_disclose
+> other_details=
+
+**Summary of response:** Confirmed the multi-year P10/P90 approach and the PVWatts default-loss treatment, with qualitative shading categories disclosed but not separately applied.
+**Files changed:** spec.md, prompt-logs/rscow.md
