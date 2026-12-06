@@ -103,3 +103,12 @@
 
 **Summary of response:** Recorded the selection of PVWatts, a model/data-based uncertainty range, and documented shading factors. Confirmed that the range and exact shading factors still need definition before implementation.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-06 15:54 (local time)
+**Prompt:**
+> range_method=nsrdb_scenarios
+> shading_method=research_mapping
+> team_factors=
+
+**Summary of response:** Recorded the choice to derive a range from NSRDB scenarios and to research a shading mapping for team approval. Identified that the shading categories need an explicit, non-double-counting interpretation before implementation.
+**Files changed:** prompt-logs/rscow.md
