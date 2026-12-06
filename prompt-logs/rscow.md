@@ -202,3 +202,10 @@
 
 **Summary of response:** Confirmed the next solar stage is implementing NSRDB file selection and the annual PVWatts estimate flow. Paused before choosing the still-undecided P10/P90 interpolation method and did not inspect the attached environment file.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-06 16:46 (local time)
+**Prompt:**
+> linear_interpolation
+
+**Summary of response:** Recorded linear interpolation as the selected deterministic P10/P90 method. Checked current NLR documentation and found that the PVWatts V8 web API and Solar Dataset Query V2 expose TMY data rather than the historical annual files needed for the planned weather-year range.
+**Files changed:** prompt-logs/rscow.md
