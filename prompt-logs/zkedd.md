@@ -70,6 +70,7 @@
 
 ## 2026-12-05 20:51 (local time)
 **Prompt:**
+> Begin building the web app described in spec.md. Only build the section that Zach will work on. Ask about any major uncertainties or concerns that you find.
 > <send_user_message_question_reply>
 > [{"questionItemId":"[\"request_user_input_async\",\"call_4e5ee8f52d494bafae6dcc2b8e5f08ed\",0]","question":"AGENTS.md requires team agreement before choosing a framework or provider. May I use plain HTML/CSS/JavaScript with Leaflet maps, OpenStreetMap tiles, and Nominatim address lookup for this initial student app? Public map/search services require internet access and have usage limits.","answer":"Yes, use that stack for the student prototype"},{"questionItemId":"[\"request_user_input_async\",\"call_4e5ee8f52d494bafae6dcc2b8e5f08ed\",1]","question":"May I define Zach’s handoff as a validated request containing coordinates, building/roof inputs, panel specifications, and optional cost inputs, with units in field names and no street address? The Estimate button would prepare that request and clearly say that the solar and cost modules are not connected yet.","answer":"Yes, implement and document this request contract"}]
 > </send_user_message_question_reply>
