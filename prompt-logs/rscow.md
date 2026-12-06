@@ -122,6 +122,13 @@
 **Summary of response:** Confirmed the multi-year P10/P90 approach and the PVWatts default-loss treatment, with qualitative shading categories disclosed but not separately applied.
 **Files changed:** spec.md, prompt-logs/rscow.md
 
+## 2026-12-06 16:10 (local time)
+**Prompt:**
+> is there anything else that needs to be done before stage 2?
+
+**Summary of response:** Reviewed Stage 1 decisions and identified remaining implementation prerequisites around serverless hosting, PVWatts parameters, weather-file selection and percentile reproducibility, runtime, and point-estimate handling by the cost module.
+**Files changed:** prompt-logs/rscow.md
+
 ## 2026-12-06 15:57 (local time)
 **Prompt:**
 > deployment_approach=allow_serverless_proxy
