@@ -47,7 +47,9 @@ export function mountLocationInputs({ provider, mapFactory, config, root = docum
     $('search-results').replaceChildren();
     $('selected-location').textContent = location.label;
     $('selected-coordinates').textContent = `${location.latitudeDeg.toFixed(5)} degrees latitude, ${location.longitudeDeg.toFixed(5)} degrees longitude`;
-    $('location-status').textContent = 'U.S. location selected. Check the map marker before continuing.';
+    $('location-status').textContent = location.matchType === 'close'
+      ? 'Approximate location selected. This may be a street or area rather than your roof. Check the marker and click your roof on the map to refine it.'
+      : 'U.S. location selected. Check the map marker before continuing.';
     $('latitude').value = String(location.latitudeDeg);
     $('longitude').value = String(location.longitudeDeg);
     map?.setSelection(location);
@@ -77,12 +79,20 @@ export function mountLocationInputs({ provider, mapFactory, config, root = docum
     const address = $('address').value.trim();
     if (!address) { clearSelection(); showError(new InputError('invalid-input', 'Enter a U.S. address or place.', 'address')); $('address').focus(); return; }
     lookup(() => provider.search(address), results => {
-      $('location-status').textContent = 'Choose a matching location below. Check that it is your intended place.';
+      $('location-status').textContent = results.every(result => result.matchType === 'close')
+        ? 'The exact address could not be confirmed. Choose a close match below, then check or adjust the map marker.'
+        : 'Choose a matching location below. Check that it is your intended place.';
       for (const result of results) {
         const item = root.createElement('li');
         const button = root.createElement('button');
         button.type = 'button';
-        button.textContent = result.label;
+        if (result.matchType === 'close') {
+          const note = root.createElement('span');
+          note.className = 'search-result-note';
+          note.textContent = 'Close match · approximate location';
+          button.append(note);
+        }
+        button.append(root.createTextNode(result.label));
         button.addEventListener('click', () => choose(result));
         item.append(button);
         $('search-results').append(item);
@@ -118,6 +128,7 @@ export function mountLocationInputs({ provider, mapFactory, config, root = docum
     }
     $('request-status').textContent = 'Inputs are ready. Solar production and cost estimates are not available yet because those modules are not connected.';
     if (outcome.request.assumptions.some(item => item.code === 'south-facing-roof')) $('request-status').textContent += ' Unknown roof azimuth is assumed south-facing at 180 degrees clockwise from north.';
+    if (outcome.request.assumptions.some(item => item.code === 'approximate-location')) $('request-status').textContent += ' The selected close match is an approximate location; verify the roof location on the map.';
     const request = structuredClone(outcome.request);
     onRequest(structuredClone(request));
     $('estimate-form').dispatchEvent(new CustomEvent('solar-map:request', { detail: request, bubbles: true }));

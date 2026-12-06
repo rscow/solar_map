@@ -42,6 +42,8 @@ The main screen has a map that occupies most of the page.
 
 - U.S. street address, or
 - A latitude and longitude selected on the map
+- Address searches first use the full entry. If there are no matches, retry without apartment/unit details, then without the house number, then with the remaining locality when identifiable. Preserve supplied city, state, and country qualifiers. Use at most four serialized queries per submitted search and show up to five distinct provider matches; never fabricate alternatives or perform searches while typing.
+- Label broader results as close, approximate matches, including full-query results that lack the entered house number. Require explicit selection, preserve the original search text, prompt the user to check/refine the roof location on the map, and disclose an approximate selected location in downstream request assumptions. A matching house number alone is not proof of an exact address.
 
 ## Building
 
@@ -243,6 +245,14 @@ All primary inputs are labeled with units. Unknown building values use documente
 - The app does not present exact installation or lifetime costs.
 
 ## Negative and Breakage Tests
+
+### Close address matches
+
+**What to test:** Mock a full address with no matches followed by several street matches. Repeat with apartment details, a misspelled street that only resolves at locality level, a street/city returned for the original house address, duplicate results, no matches at any level, and a provider outage. Edit the search while a fallback is pending and submit a new search after it finishes.
+
+**What should happen:** Return up to five distinct U.S. provider matches, clearly label approximate locations, and accept none until the user selects an option. Preserve roof inputs and the entered query. If a close match is used, show the approximation in the selection status and the request assumptions, without including the address in the estimate request. Map refinement replaces that approximation. Empty searches and provider failures retain clear error states; failed provider requests do not trigger progressively broader searches.
+
+**How to know it worked:** Requests remain serialized and spaced by at least 1.1 seconds, repeated searches use the page-memory cache, empty/malformed/foreign results never become confirmed locations, and responses to an edited query never replace the current location. The Orem and Omaha input validation cases continue to pass. Exact addresses and typo corrections remain limited by provider coverage.
 
 ### Missing and invalid required inputs
 

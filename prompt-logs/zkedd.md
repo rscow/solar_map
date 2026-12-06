@@ -76,3 +76,10 @@
 
 **Summary of response:** Used the approved plain HTML/CSS/JavaScript, Leaflet, OpenStreetMap, and Nominatim stack and documented the approved request contract in spec.md. Built and validated only Zach's module and recorded provider usage limits for the local student prototype.
 **Files changed:** .gitignore, README.md, config.json, index.html, styles.css, src/inputs.js, src/location.js, src/map.js, src/app.js, src/main.js, tests/validation.html, tests/validation.js, tools/validate.py, spec.md, prompt-logs/zkedd.md
+
+## 2026-12-05 21:05 (local time)
+**Prompt:**
+> Looks great, but the address search bar is having trouble finding exact addresses. Update it so that if it can't find an exact match, it gives a few options that are close matches to the user input 
+
+**Summary of response:** Added bounded address-search fallback queries that remove unit details and house numbers and try the remaining locality, showing up to five distinct provider suggestions with clear approximate-location labels and explicit confirmation. Preserved U.S. restrictions, rate limits, caching, input values, and stale-response protection, and included approximate selections in downstream assumptions without sending addresses. All 48 deterministic browser validation tests passed, including the Orem and Omaha input cases, and a live browser check of the updated provider returned four approximate U.S. suggestions for a fictional address.
+**Files changed:** src/location.js, src/app.js, src/inputs.js, styles.css, tests/validation.js, spec.md, README.md, prompt-logs/zkedd.md

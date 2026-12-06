@@ -1,5 +1,21 @@
 import { InputError, parseCoordinates, validateLocation } from './inputs.js';
 
+const HOUSE_NUMBER = /^\d+[a-z]?(?:[-/]\d+[a-z]?)?\s+/i;
+const STREET_END = /\b(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|court|ct|circle|cir|way|place|pl|parkway|pkwy|terrace|ter|highway|hwy|trail|trl)\.?(?:\s+(?:n|s|e|w|ne|nw|se|sw))?(?:\s+|,\s*)(.+)$/i;
+
+function searchQueries(query) {
+  // Keep the user's city/state/country qualifiers; never substitute a default city.
+  const withoutUnit = query.replace(/(?:,?\s+)(?:(?:apt\.?|apartment|suite|ste\.?|unit)\s*#?\s*|#\s*)[\w-]+/gi, '').replace(/\s+/g, ' ').trim();
+  const withoutNumber = withoutUnit.replace(HOUSE_NUMBER, '');
+  const queries = [query, withoutUnit, withoutNumber];
+  if (HOUSE_NUMBER.test(withoutUnit)) {
+    const comma = withoutUnit.indexOf(',');
+    const locality = comma >= 0 ? withoutUnit.slice(comma + 1).trim() : withoutNumber.match(STREET_END)?.[1];
+    if (locality) queries.push(locality);
+  }
+  return [...new Set(queries)].filter(Boolean);
+}
+
 function normalizePlace(place, coordinates) {
   if (!place || typeof place !== 'object' || !place.address) {
     throw new InputError('address-lookup-failed', 'Address lookup returned incomplete data. Please retry.');
@@ -44,10 +60,25 @@ export function createLocationProvider(config, { fetchImpl = fetch, minIntervalM
     async search(address) {
       const query = address.trim();
       if (!query) throw new InputError('invalid-input', 'Enter a U.S. address or place.', 'address');
-      const places = await get('search', { q: query, countrycodes: 'us', limit: '5' });
-      if (!Array.isArray(places)) throw new InputError('address-lookup-failed', 'Address lookup returned unexpected data. Please retry.');
-      if (!places.length) throw new InputError('address-not-found', 'No U.S. address was found. Check the address or choose a point on the map.', 'address');
-      return places.map(place => normalizePlace(place));
+      const houseNumber = query.match(HOUSE_NUMBER)?.[0].trim().toLowerCase();
+      for (const candidate of searchQueries(query)) {
+        const places = await get('search', { q: candidate, countrycodes: 'us', limit: '5' });
+        if (!Array.isArray(places)) throw new InputError('address-lookup-failed', 'Address lookup returned unexpected data. Please retry.');
+        if (!places.length) continue;
+        const matches = places.map(place => ({
+          ...normalizePlace(place),
+          // A response to the full query may itself be a street or a city.
+          matchType: candidate !== query || (houseNumber && String(place.address.house_number ?? '').toLowerCase() !== houseNumber) ? 'close' : 'search',
+        }));
+        const seen = new Set();
+        return matches.filter(place => {
+          const key = `${place.latitudeDeg},${place.longitudeDeg}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        }).slice(0, 5);
+      }
+      throw new InputError('address-not-found', 'No close U.S. matches were found. Add a city and state, check the spelling, or choose a point on the map.', 'address');
     },
     async reverse(latitude, longitude) {
       const coordinates = parseCoordinates(latitude, longitude);

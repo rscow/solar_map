@@ -37,6 +37,7 @@ button:disabled { opacity: .6; cursor: wait; }
 .search-results { padding: 0; list-style: none; margin: 12px 0; }
 .search-results button { text-align: left; width: 100%; color: var(--ink); background: #f0f5ed; border: 1px solid var(--line); margin-bottom: 6px; line-height: 1.4; font-weight: 400; }
 .search-results button:hover { background: #e2ecdf; }
+.search-result-note { display: block; font-size: 11px; font-weight: 600; color: #795218; margin-bottom: 5px; }
 details { margin-top: 14px; font-size: 12px; }
 summary { font-weight: 600; color: var(--green); padding: 5px 0; }
 .status { color: var(--muted); font-size: 12px; background: #f4f6ef; padding: 12px; border-radius: 6px; }

@@ -119,6 +119,85 @@ await test('Lookup empty, malformed, HTTP, network and timeout failures have exp
   }
 });
 
+function scriptedSearch(responses) {
+  const queries = [];
+  const starts = [];
+  let clock = 0;
+  const provider = createLocationProvider(config, {
+    now: () => clock, wait: async ms => { clock += ms; },
+    fetchImpl: async url => {
+      queries.push(new URL(url).searchParams.get('q'));
+      starts.push(clock);
+      equal(new URL(url).searchParams.get('countrycodes'), 'us');
+      const body = responses[queries.length - 1];
+      assert(body !== undefined, 'Unexpected extra lookup');
+      if (body instanceof Error) throw body;
+      return { ok: true, json: async () => body };
+    },
+  });
+  return { provider, queries, starts };
+}
+const mainStreet = { ...providerPlace(orem), display_name: 'Main Street, Orem, Utah, United States', address: { country_code: 'us', road: 'Main Street' } };
+const centerStreet = { ...providerPlace({ ...orem, latitudeDeg: 40.297 }), display_name: 'Main Street near Center Street, Orem, Utah, United States' };
+
+await test('A complete house match uses only the original search', async () => {
+  const exact = { ...mainStreet, address: { ...mainStreet.address, house_number: '123' } };
+  const f = scriptedSearch([[exact]]);
+  const matches = await f.provider.search('123 Main Street, Orem, UT');
+  equal(f.queries, ['123 Main Street, Orem, UT']);
+  equal(matches[0].matchType, 'search');
+});
+await test('Missing house address returns distinct street suggestions and caches the entire retry path', async () => {
+  const f = scriptedSearch([[], [mainStreet, mainStreet, centerStreet]]);
+  const matches = await f.provider.search('123 Main Street, Orem, UT');
+  equal(f.queries, ['123 Main Street, Orem, UT', 'Main Street, Orem, UT']);
+  equal(matches.length, 2);
+  assert(matches.every(match => match.matchType === 'close'));
+  assert(f.starts[1] - f.starts[0] >= 1100);
+  equal(await f.provider.search('123 Main Street, Orem, UT'), matches);
+  equal(f.queries.length, 2);
+});
+await test('Unit and street relaxation preserve locality qualifiers and stay bounded', async () => {
+  const f = scriptedSearch([[], [], [], [providerPlace(orem)]]);
+  const matches = await f.provider.search('123 Main Street Apt 4, Orem, UT 84058, USA');
+  equal(f.queries, ['123 Main Street Apt 4, Orem, UT 84058, USA', '123 Main Street, Orem, UT 84058, USA', 'Main Street, Orem, UT 84058, USA', 'Orem, UT 84058, USA']);
+  equal(matches[0].matchType, 'close');
+  for (let i = 1; i < f.starts.length; i++) assert(f.starts[i] - f.starts[i - 1] >= 1100);
+});
+await test('Addresses without commas can fall back to the locality after a street suffix', async () => {
+  const f = scriptedSearch([[], [], [providerPlace(orem)]]);
+  const matches = await f.provider.search('123 Main St Orem UT');
+  equal(f.queries, ['123 Main St Orem UT', 'Main St Orem UT', 'Orem UT']);
+  equal(matches[0].matchType, 'close');
+});
+await test('Full-query street or different-house results are marked approximate', async () => {
+  for (const place of [mainStreet, { ...mainStreet, address: { ...mainStreet.address, house_number: '125' } }]) {
+    const f = scriptedSearch([[place]]);
+    equal((await f.provider.search('123 Main Street, Orem, UT'))[0].matchType, 'close');
+    equal(f.queries.length, 1);
+  }
+});
+await test('Fallback empty, foreign, malformed and network errors cannot confirm locations', async () => {
+  const empty = scriptedSearch([[], [], []]);
+  await rejects(() => empty.provider.search('123 Main St, Orem, UT'), 'address-not-found');
+  equal(empty.queries.length, 3);
+  const foreign = scriptedSearch([[], [providerPlace({ ...orem, countryCode: 'CA' })]]);
+  await rejects(() => foreign.provider.search('123 Main St, Toronto, Canada'), 'unsupported-location');
+  equal(foreign.queries, ['123 Main St, Toronto, Canada', 'Main St, Toronto, Canada']);
+  for (const [body, code] of [[{}, 'address-lookup-failed'], [[{}], 'address-lookup-failed'], [new Error('Offline'), 'address-lookup-failed']]) {
+    const f = scriptedSearch([[], body]);
+    await rejects(() => f.provider.search('123 Main St, Orem, UT'), code);
+    equal(f.queries.length, 2);
+  }
+});
+await test('Suggestions are capped and blank searches never call the provider', async () => {
+  const places = Array.from({ length: 8 }, (_, index) => ({ ...mainStreet, lat: String(40.29 + index / 1000) }));
+  const f = scriptedSearch([[], places]);
+  await rejects(() => f.provider.search('   '), 'invalid-input');
+  equal(f.queries.length, 0);
+  equal((await f.provider.search('123 Main St, Orem, UT')).length, 5);
+});
+
 const html = (await (await fetch('../index.html')).text()).replace('<script type="module" src="src/main.js"></script>', '').replace('<head>', '<head><base href="/">');
 const ids = { buildingType: 'building-type', usableRoofAreaSqFt: 'roof-area', roofTiltDeg: 'roof-tilt', roofAzimuthDeg: 'roof-azimuth', shading: 'shading', panelOption: 'panel-option', ratedPowerWattsDc: 'panel-power', panelAreaSqFt: 'panel-area', electricityPriceUsdPerKwh: 'electricity-price', installationCostUsd: 'installation-cost' };
 async function fixture(overrides = {}) {
@@ -269,6 +348,60 @@ await test('Mobile and desktop layouts keep the form within the viewport', async
       assert(bounds.left >= 0 && bounds.right <= viewport, `Control ${id} overflows at ${width} CSS pixels`);
     }
   }
+});
+await test('Close-match options require confirmation and disclose approximation without leaking the address', async () => {
+  const close = { ...orem, label: 'Main Street, Orem, Utah', matchType: 'close' };
+  const f = await fixture({ provider: { search: async () => [close, { ...omaha, matchType: 'close' }] } });
+  f.fill();
+  await f.search();
+  assert(f.$('location-status').textContent.includes('exact address could not be confirmed'));
+  equal(f.$('search-results').querySelectorAll('.search-result-note').length, 2);
+  f.submit('estimate-form');
+  equal(f.requests.length, 0);
+  f.$('search-results').querySelector('button').click();
+  assert(f.$('location-status').textContent.includes('Approximate'));
+  equal(f.$('address').value, 'Orem, Utah');
+  f.submit('estimate-form');
+  equal(f.requests.length, 1);
+  assert(f.requests[0].assumptions.some(item => item.code === 'approximate-location'));
+  assert(!JSON.stringify(f.requests[0]).includes(close.label));
+  assert(f.$('request-status').textContent.includes('approximate location'));
+  f.handlers.onPoint(40.3, -111.7);
+  await tick();
+  f.submit('estimate-form');
+  equal(f.requests.length, 2);
+  assert(!f.requests[1].assumptions.some(item => item.code === 'approximate-location'));
+});
+await test('Editing a search while fallback is pending discards its suggestions and permits retry', async () => {
+  let resolveFallback;
+  const queries = [];
+  const provider = createLocationProvider(config, {
+    minIntervalMs: 0, wait: async () => {},
+    fetchImpl: async url => {
+      const query = new URL(url).searchParams.get('q');
+      queries.push(query);
+      if (queries.length === 1) return { ok: true, json: async () => [] };
+      if (queries.length === 2) return new Promise(resolve => { resolveFallback = resolve; });
+      return { ok: true, json: async () => [providerPlace(omaha)] };
+    },
+  });
+  const f = await fixture({ provider });
+  f.fill();
+  f.input('address', '123 Main St, Orem, UT');
+  equal(queries.length, 0); // No lookup while typing.
+  f.submit('search-form');
+  await tick();
+  assert(resolveFallback);
+  f.input('address', 'Omaha, Nebraska');
+  resolveFallback({ ok: true, json: async () => [mainStreet] });
+  await tick();
+  equal(f.$('search-results').children.length, 0);
+  f.submit('estimate-form');
+  equal(f.requests.length, 0);
+  f.submit('search-form');
+  await tick();
+  equal(f.$('search-results').children.length, 1);
+  assert(f.$('search-results').textContent.includes('Omaha'));
 });
 
 document.getElementById('summary').textContent = `${passed} tests passed; ${failed} tests failed. Live provider and downstream estimate checks remain pending.`;

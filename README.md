@@ -14,7 +14,7 @@ Open [Solar Map on localhost, port 8000](http://127.0.0.1:8000). ES modules and 
 
 ## Current scope
 
-- Address search with explicit result confirmation, clickable map, and keyboard-accessible coordinate entry.
+- Address search with explicit result confirmation, close-match suggestions when a full address cannot be found, a clickable map, and keyboard-accessible coordinate entry.
 - U.S. country checks, unit-labeled building/roof/panel inputs, and optional cost inputs.
 - Field-specific validation, a roof-capacity guard, retryable provider errors, and preserved inputs.
 - Validated requests for Russell's solar module and Dallin's cost/results module. The request and error contracts are documented in `spec.md`.
@@ -40,6 +40,8 @@ document.getElementById('estimate-form').addEventListener('solar-map:request-inv
 Provider endpoints can be changed in `config.json` without changing application code. The configured services are [Leaflet](https://leafletjs.com/), OpenStreetMap tiles, and Nominatim. Review the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/) and [tile policy](https://operations.osmfoundation.org/policies/tiles/) before use. This local prototype makes only manual lookups, serializes requests with at least 1.1 seconds between starts, caches responses in page memory, and shows attribution. It does not prefetch tiles or implement autocomplete. Limits apply across all users of an application: use a proxy with application-wide rate limiting and caching or a suitable hosted provider before shared deployment. Avoid sending confidential addresses to public services.
 
 Searches transmit addresses, and map/coordinate selections transmit coordinates, to the provider. Neither is persisted in browser storage or sent to the estimate module. Reverse lookup returns a nearby mapped address; its country code is a screening check, not an exact parcel/border determination. Confirm the selected map marker.
+
+When a full search returns no results, the app makes a bounded series of broader queries: remove apartment/unit details, remove the house number, then try the remaining city/state/locality when identifiable. All queries retain the provider's U.S. restriction and use the same cache and rate limiter. Up to five distinct matches are shown. Broader results and full-query results missing the entered house number are labeled approximate; select one and refine the marker at your roof. Approximation is disclosed in the estimate request assumptions. This improves recovery from missing house numbers and some misspellings, but cannot guarantee a corrected street or an exact address absent from the provider. Provider outages show an error instead of triggering broader searches.
 
 ## Validation
 
