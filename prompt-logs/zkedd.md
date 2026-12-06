@@ -83,3 +83,10 @@
 
 **Summary of response:** Added bounded address-search fallback queries that remove unit details and house numbers and try the remaining locality, showing up to five distinct provider suggestions with clear approximate-location labels and explicit confirmation. Preserved U.S. restrictions, rate limits, caching, input values, and stale-response protection, and included approximate selections in downstream assumptions without sending addresses. All 48 deterministic browser validation tests passed, including the Orem and Omaha input cases, and a live browser check of the updated provider returned four approximate U.S. suggestions for a fictional address.
 **Files changed:** src/location.js, src/app.js, src/inputs.js, styles.css, tests/validation.js, spec.md, README.md, prompt-logs/zkedd.md
+
+## 2026-12-05 21:11 (local time)
+**Prompt:**
+> update zkedd.md with the previous prompt, and this one, the way that AGENTS.md describes. do this for all future prompts as well
+
+**Summary of response:** Verified that the previous address-search prompt was already logged verbatim with its response summary and changed files, and appended this prompt in the required format. Confirmed that every future prompt will continue to be logged in prompt-logs/zkedd.md according to AGENTS.md.
+**Files changed:** prompt-logs/zkedd.md
