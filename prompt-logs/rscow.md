@@ -209,3 +209,10 @@
 
 **Summary of response:** Recorded linear interpolation as the selected deterministic P10/P90 method. Checked current NLR documentation and found that the PVWatts V8 web API and Solar Dataset Query V2 expose TMY data rather than the historical annual files needed for the planned weather-year range.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-06 16:47 (local time)
+**Prompt:**
+> pvwatts_tmy_point
+
+**Summary of response:** Selected the PVWatts V8 TMY point-estimate approach, which supersedes the earlier linear-interpolation range choice. Confirmed that PVWatts requires explicit module and array types, then requested approval for standard modules and fixed roof-mounted arrays.
+**Files changed:** prompt-logs/rscow.md
