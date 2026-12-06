@@ -93,3 +93,13 @@
 
 **Summary of response:** Reviewed the current specification and solar request contract, then identified the model, uncertainty-range, and shading assumptions that need team agreement before implementation.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-06 15:53 (local time)
+**Prompt:**
+> production_model=pvwatts
+> range_method=model_uncertainty
+> shading_method=document_factors
+> other_details=
+
+**Summary of response:** Recorded the selection of PVWatts, a model/data-based uncertainty range, and documented shading factors. Confirmed that the range and exact shading factors still need definition before implementation.
+**Files changed:** prompt-logs/rscow.md
