@@ -77,3 +77,12 @@
 
 **Summary of response:** Fast-forwarded to the latest team changes, reviewed the new location/input implementation and address-matching behavior, and ran the deterministic browser suite with 57 tests passing. Confirmed solar-estimation and cost/results modules are still pending.
 **Files changed:** .gitignore, README.md, config.json, index.html, prompt-logs/zkedd.md, spec.md, src/address-search.js, src/app.js, src/inputs.js, src/location.js, src/main.js, src/map.js, styles.css, tests/validation.html, tests/validation.js, tools/validate.py, prompt-logs/rscow.md
+
+## 2026-12-06 15:18 (local time)
+**Prompt:**
+> great.
+>
+> My part is now to work on solar data and estimates. What stages do you recommend I do that in? please do not write any code yet
+
+**Summary of response:** Recommended a staged solar-estimation plan aligned with Zach's existing request contract, covering the calculation model, NSRDB data, panel sizing and orientation, outputs, integration, and validation. No code was written.
+**Files changed:** prompt-logs/rscow.md
