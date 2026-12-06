@@ -167,3 +167,10 @@
 
 **Summary of response:** Explained that Vercel needs its GitHub App installed and granted repository access, and noted the project's canonical repository name after GitHub's move.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-06 16:32 (local time)
+**Prompt:**
+> ok how do i add the api's to vercel
+
+**Summary of response:** Explained how to add the PVWatts credential as a Vercel environment variable and clarified that an environment variable does not itself create the serverless proxy endpoint. Noted that the existing map and address providers do not need API keys.
+**Files changed:** prompt-logs/rscow.md
