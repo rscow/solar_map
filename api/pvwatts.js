@@ -1,15 +1,18 @@
 const PVWATTS_URL = 'https://developer.nlr.gov/api/pvwatts/v8.json';
 const PROVIDER_TIMEOUT_MS = 8_000;
 const DEFAULT_LOSSES_PERCENT = 14;
+const MODULE_TYPE_STANDARD = 0;
+const ARRAY_TYPE_FIXED_ROOF_MOUNTED = 1;
 const PVWATTS_INPUT_FIELDS = [
-  'file_id',
+  'lat',
+  'lon',
   'dataset',
   'system_capacity',
   'losses',
   'tilt',
   'azimuth',
-  'array_type',
   'module_type',
+  'array_type',
   'dc_ac_ratio',
   'inv_eff',
   'gcr',
@@ -25,7 +28,8 @@ function isValidBody(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return false;
 
   const allowedFields = new Set([
-    'fileId',
+    'latitudeDeg',
+    'longitudeDeg',
     'systemCapacityKwDc',
     'tiltDeg',
     'azimuthDeg',
@@ -33,8 +37,14 @@ function isValidBody(body) {
   if (Object.keys(body).some(field => !allowedFields.has(field))) return false;
 
   return (
-    typeof body.fileId === 'string' &&
-    /^[A-Za-z0-9._-]{1,128}$/.test(body.fileId) &&
+    typeof body.latitudeDeg === 'number' &&
+    Number.isFinite(body.latitudeDeg) &&
+    body.latitudeDeg >= -90 &&
+    body.latitudeDeg <= 90 &&
+    typeof body.longitudeDeg === 'number' &&
+    Number.isFinite(body.longitudeDeg) &&
+    body.longitudeDeg >= -180 &&
+    body.longitudeDeg <= 180 &&
     typeof body.systemCapacityKwDc === 'number' &&
     Number.isFinite(body.systemCapacityKwDc) &&
     body.systemCapacityKwDc >= 0.05 &&
@@ -103,7 +113,7 @@ module.exports = async function pvwattsHandler(request, response) {
       response,
       400,
       'invalid_request',
-      'Provide a valid fileId, systemCapacityKwDc, tiltDeg, and azimuthDeg.',
+      'Provide valid coordinates, systemCapacityKwDc, tiltDeg, and azimuthDeg.',
     );
   }
 
@@ -117,16 +127,20 @@ module.exports = async function pvwattsHandler(request, response) {
     );
   }
 
-  const { fileId, systemCapacityKwDc, tiltDeg, azimuthDeg } = request.body;
+  const { latitudeDeg, longitudeDeg, systemCapacityKwDc, tiltDeg, azimuthDeg } = request.body;
+  const pvwattsAzimuthDeg = azimuthDeg === 360 ? 0 : azimuthDeg;
   const url = new URL(PVWATTS_URL);
   url.search = new URLSearchParams({
     api_key: apiKey,
-    file_id: fileId,
+    lat: String(latitudeDeg),
+    lon: String(longitudeDeg),
     dataset: 'nsrdb',
     system_capacity: String(systemCapacityKwDc),
+    module_type: String(MODULE_TYPE_STANDARD),
     losses: String(DEFAULT_LOSSES_PERCENT),
+    array_type: String(ARRAY_TYPE_FIXED_ROOF_MOUNTED),
     tilt: String(tiltDeg),
-    azimuth: String(azimuthDeg),
+    azimuth: String(pvwattsAzimuthDeg),
   });
 
   let upstreamResponse;
@@ -165,7 +179,7 @@ module.exports = async function pvwattsHandler(request, response) {
       response,
       502,
       'provider_error',
-      'PVWatts could not calculate production for this weather file.',
+      'PVWatts could not calculate production for this weather data source.',
       { providerErrors: errors },
     );
   }
@@ -190,18 +204,30 @@ module.exports = async function pvwattsHandler(request, response) {
   }
 
   const stationInfo = payload.station_info ?? {};
+  if (typeof stationInfo.weather_data_source !== 'string' || stationInfo.weather_data_source.length === 0) {
+    return sendError(
+      response,
+      502,
+      'missing_weather_source',
+      'PVWatts did not identify the weather data source.',
+    );
+  }
+
   return response.status(200).json({
     annualAcKwh,
-    weatherFileId: fileId,
+    location: { latitudeDeg, longitudeDeg },
     dataset: 'nsrdb',
     modelVersion: payload.version,
-    weatherDataSource: stationInfo.weather_data_source ?? null,
+    weatherDataSource: stationInfo.weather_data_source,
     solarResourceFile: stationInfo.solar_resource_file ?? null,
     configuration: {
+      moduleType: MODULE_TYPE_STANDARD,
+      arrayType: ARRAY_TYPE_FIXED_ROOF_MOUNTED,
       systemCapacityKwDc,
       lossesPercent: DEFAULT_LOSSES_PERCENT,
       tiltDeg,
       azimuthDeg,
+      pvwattsAzimuthDeg,
       pvwattsInputs: providerInputs(payload.inputs),
     },
     warnings: providerWarnings(payload.warnings, apiKey),

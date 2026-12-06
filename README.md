@@ -14,7 +14,7 @@ Open [Solar Map on localhost, port 8000](http://127.0.0.1:8000). ES modules and 
 
 ## PVWatts serverless route
 
-Vercel deploys `api/pvwatts.js` as `POST /api/pvwatts`. It accepts one NSRDB weather-file ID and a system capacity in kW DC, panel tilt in degrees, and panel azimuth in degrees. The route calls the fixed PVWatts V8 endpoint, applies the 14-percent total system loss, and reads `PVWATTS_API_KEY` from the server environment. It does not discover NSRDB file IDs or calculate multi-year percentiles; the solar module must supply file IDs and aggregate the per-file responses.
+Vercel deploys `api/pvwatts.js` as `POST /api/pvwatts`. It accepts coordinates, system capacity in kW DC, panel tilt in degrees, and panel azimuth in degrees. The route calls the fixed PVWatts V8 endpoint with the NSRDB TMY dataset, Standard modules, a fixed roof-mounted array, and the 14-percent total system loss. It reads `PVWATTS_API_KEY` from the server environment. The result is a TMY-based point estimate, not a weather-year range.
 
 For local function testing, create an untracked `.env.local` file containing `PVWATTS_API_KEY=your-key`, link the project with the Vercel CLI, then run `npx vercel dev`. Do not use the Python static server to test the API route; it serves the front end but does not execute Vercel Functions. The route has no application-wide rate limiter yet, so configure one before exposing it as a public production API.
 
@@ -25,7 +25,7 @@ For local function testing, create an untracked `.env.local` file containing `PV
 - Field-specific validation, a roof-capacity guard, retryable provider errors, and preserved inputs.
 - Validated requests for Russell's solar module and Dallin's cost/results module. The request and error contracts are documented in `spec.md`.
 
-The Prepare estimate button reports that inputs are ready; generation and cost results require the other team modules. It never supplies mock production as a live estimate. Map or search failure never substitutes a location.
+The app calculates panel count and system size, then requests a PVWatts TMY point estimate. It does not yet calculate optimized panel orientation or costs. Map or search failure never substitutes a location.
 
 ## Integrate
 
@@ -61,4 +61,4 @@ With Python and Chrome or Edge installed, the same suite can run automatically:
 python tools/validate.py
 ```
 
-The script starts a temporary loopback server and launches a browser in headless mode. The spec's full solar-production, layout/count, orientation recommendation, cost, and live-provider comparisons remain pending their respective modules. A manual live smoke check should search Orem, Utah and Omaha, Nebraska, confirm each marker, select a U.S. map point, and retry with internet access disabled. Do not treat fixture results as live-provider validation.
+The script starts a temporary loopback server and launches a browser in headless mode. Deterministic solar-module tests run separately with Node. Live PVWatts validation, orientation recommendations, cost estimates, and full-flow comparisons remain pending. A manual live smoke check should search Orem, Utah and Omaha, Nebraska, confirm each marker, select a U.S. map point, and retry with internet access disabled. Do not treat fixture results as live-provider validation.

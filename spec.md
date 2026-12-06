@@ -79,11 +79,12 @@ All primary inputs are labeled with units. Unknown building values use documente
 
 ## Annual Energy
 
-- Use PVWatts V8 with NSRDB weather data for each valid annual weather file available for the location. Send each file to the model with the same system configuration.
-- Calculate the low/high annual AC production range as the 10th and 90th percentiles of the annual outputs from at least 10 valid weather years. Describe this as interannual weather variability, not total model uncertainty.
-- If fewer than 10 valid weather years are available, show a PVWatts point estimate when possible and clearly state that the P10/P90 range is unavailable. Do not substitute an unmodeled fixed-percentage range.
+- Use PVWatts V8 with the NSRDB typical meteorological year (TMY) dataset for the validated coordinates.
+- Show one annual AC production point estimate. Identify it as a TMY-based planning estimate, not an interannual range or a guarantee.
+- Do not display a P10/P90 range or describe TMY data as weather-year variability.
 - Use the PVWatts default 14-percent total system loss once. This includes its default shading component; the user's qualitative shading selection is disclosed but does not add another production adjustment.
-- Record the PVWatts version, NSRDB dataset, weather-file identifiers and years, configuration, and assumptions used for each estimate.
+- Use Standard modules (`module_type=0`) and a fixed roof-mounted array (`array_type=1`). Leave other unspecified PVWatts V8 inputs at provider defaults.
+- Record the PVWatts version, NSRDB dataset and source, model configuration, and assumptions used for each estimate.
 
 ## Panel Configuration
 
@@ -97,7 +98,7 @@ All primary inputs are labeled with units. Unknown building values use documente
 
 - Estimate installation cost using a user-provided value or a U.S.-regional typical cost-per-watt DC assumption.
 - Estimate lifetime ownership cost as installation cost plus maintenance and inverter replacement assumptions over a configured service life.
-- When an electricity price is provided, estimate annual electricity-bill savings by multiplying the low/high annual AC production estimates by that price. Assume each generated kWh offsets one purchased kWh, and show the result as a low/high estimate in U.S. dollars per year. Omit this output if no electricity price is provided.
+- When an electricity price is provided, estimate annual electricity-bill savings by multiplying the annual AC production point estimate by that price. Assume each generated kWh offsets one purchased kWh, and show one gross estimate in U.S. dollars per year. Omit this output if no electricity price is provided.
 - Treat savings as a gross estimate, not a guaranteed bill reduction; exclude fixed charges, time-of-use pricing, export compensation, financing, incentives, and taxes.
 - Show estimated savings separately from installation and lifetime ownership costs; do not subtract savings from the lifetime ownership cost.
 - Label all currency values in U.S. dollars.
@@ -117,8 +118,7 @@ All primary inputs are labeled with units. Unknown building values use documente
 - Estimated system size in kW DC
 - Recommended panel tilt in degrees
 - Recommended panel azimuth in degrees, when enough data is available
-- Estimated annual AC electricity production in kWh/year
-- Low/high estimated annual production range in kWh/year
+- Estimated annual AC production point estimate in kWh/year
 - Estimated installation cost in U.S. dollars
 - Estimated lifetime ownership cost in U.S. dollars
 - Estimated annual electricity-cost savings in U.S. dollars/year, if an electricity price is available
@@ -127,14 +127,12 @@ All primary inputs are labeled with units. Unknown building values use documente
 
 # Data and Availability
 
-- Use PVWatts V8 with annual NSRDB weather files to calculate production scenarios. Record the model version, exact dataset, file identifiers, and years used.
+- Use PVWatts V8 with the NSRDB TMY dataset and validated latitude/longitude coordinates. Record the model version, exact weather-data source, configuration, and assumptions.
 - Use a server-side proxy for PVWatts requests. Keep the required API key out of browser code and source control.
-- The Vercel `POST /api/pvwatts` function accepts one NSRDB `fileId`, `systemCapacityKwDc`, `tiltDeg`, and `azimuthDeg` per request. It uses the fixed PVWatts V8 endpoint and the server-only `PVWATTS_API_KEY`; it must not accept a caller-supplied URL, API key, or other unrecognized fields.
-- Send the selected NSRDB file ID as `file_id`, use the `nsrdb` dataset, and apply the 14-percent total system loss once. Leave unspecified PVWatts inputs at their V8 defaults and preserve the provider-reported input configuration, excluding credentials, with the result.
-- Return annual AC production in kWh, the weather-file identifier, dataset, model version, provider source metadata, configuration, and warnings. Represent invalid requests, missing server configuration, timeouts, and provider failures with explicit non-success responses.
-- If fewer than 10 valid annual weather files are available for a location, report that a P10/P90 range cannot be calculated rather than inventing one.
-- Use a deterministic, documented percentile method for P10/P90 calculations and the same method in tests.
-- Reference documentation: [PVWatts V8 API](https://developer.nlr.gov/docs/solar/pvwatts/v8/), [NSRDB Solar Dataset Query V2 API](https://developer.nlr.gov/docs/solar/data-query/v2/), [PVWatts system losses](https://pvwatts.nlr.gov/docs/help_system_sysloss.php), and [NLR weather-file uncertainty guidance](https://samrepo.nlr.gov/help/pvuncertainty.html).
+- The Vercel `POST /api/pvwatts` function accepts latitude, longitude, system capacity in kW DC, tilt in degrees, and azimuth in degrees. It calls the fixed PVWatts V8 endpoint with `dataset=nsrdb` and the server-only `PVWATTS_API_KEY`; it must not accept a caller-supplied URL, API key, or other unrecognized fields.
+- Apply `module_type=0`, `array_type=1`, and the 14-percent total system loss once. Convert an input azimuth of 360 degrees to 0 degrees for the PVWatts request while retaining the entered value in the displayed inputs. Leave other unspecified PVWatts inputs at V8 defaults and preserve provider-reported inputs, excluding credentials, with the result.
+- Return annual AC production in kWh, dataset, model version, weather source, configuration, and warnings. Represent invalid requests, missing server configuration, timeouts, and provider failures with explicit non-success responses.
+- Reference documentation: [PVWatts V8 API](https://developer.nlr.gov/docs/solar/pvwatts/v8/), [PVWatts system losses](https://pvwatts.nlr.gov/docs/help_system_sysloss.php), and [NLR weather-file uncertainty guidance](https://samrepo.nlr.gov/help/pvuncertainty.html).
 - Address lookup, map display, and irradiance data failures should return nonblocking messages and preserve entered values.
 
 # Validation
@@ -161,7 +159,7 @@ All primary inputs are labeled with units. Unknown building values use documente
    - Area after the 10-percent reserve: 700 square feet x 0.90 = 630 square feet
    - Maximum area-based panel count: floor(630 / 17.894) = 35 panels
 4. Independently calculate system size: 35 panels x 400 watts DC / 1,000 = 14.0 kW DC.
-5. Run the same PVWatts V8 system configuration against at least 10 valid annual NSRDB weather files for Orem. Verify that the low/high range is the 10th/90th percentile of those annual AC outputs and that the 14-percent total system loss is applied once. Disclose the light-shading selection without applying an additional shading factor.
+5. Run PVWatts V8 for the Orem coordinates using the NSRDB TMY dataset, Standard modules, and a fixed roof-mounted array. Verify that one point estimate is returned and that the 14-percent total system loss is applied once. Disclose the light-shading selection without applying an additional shading factor.
 6. Verify that the results show entered roof tilt separately from any recommended panel tilt.
 7. Recalculate annual electricity-cost savings from the production estimate and $0.15/kWh only when the savings output is claimed.
 8. Recalculate installation cost and lifetime ownership cost from the assumptions shown in the result, and confirm that incentives, financing, taxes, and exact bill savings are excluded.
@@ -176,10 +174,10 @@ All primary inputs are labeled with units. Unknown building values use documente
 - The entered azimuth is 90 degrees clockwise from north.
 - The recommended panel tilt is approximately 40 degrees.
 - The recommended panel azimuth is approximately 180 degrees clockwise from north.
-- Annual AC production is shown as a low/high range calculated from the selected NSRDB weather files, not as an exact value or a fixed-percentage band. The file identifiers and years are recorded with the result.
+- Annual AC production is shown as one estimate from the NSRDB TMY dataset, with the model version and weather source recorded. It is not presented as an interannual range.
 - Installation cost is estimated at $35,000 US.
 - Lifetime ownership cost is estimated at $49,000 US over 25 years.
-- Annual electricity savings are the low/high production estimates multiplied by $0.15 US/kWh and are labeled as gross estimates in U.S. dollars per year.
+- Annual electricity savings are the production point estimate multiplied by $0.15 US/kWh and are labeled as a gross estimate in U.S. dollars per year.
 - The cost estimate uses $2.50 US/watt DC installation cost, $15 US/kW DC/year maintenance cost, and 25 percent of initial installation cost for inverter replacement.
 - Recommended panel tilt and azimuth are shown in degrees, or the app clearly explains if the amount of input or irradiance data is insufficient.
 - The entered 40-degree roof tilt and 90-degree azimuth remain visible as user inputs.
@@ -190,7 +188,7 @@ All primary inputs are labeled with units. Unknown building values use documente
 ### How to know it worked
 
 - Panel count and system size match the independent calculations above.
-- The low/high values match an independent calculation of the 10th/90th percentiles from the recorded per-year outputs. Each per-year PVWatts result is reproducible with the recorded location, configuration, dataset, and file identifier.
+- The annual production value is reproducible with the recorded coordinates, PVWatts configuration, dataset, and weather source.
 - All quantities include units.
 - The 25-year lifetime-cost calculation is reproducible from the assumptions shown.
 - The app does not describe the estimate as an engineering design or exact installer quote.
@@ -217,7 +215,7 @@ All primary inputs are labeled with units. Unknown building values use documente
    - Area after the 10-percent reserve: 3,000 square feet x 0.90 = 2,700 square feet
    - Maximum area-based panel count: floor(2,700 / 17.894) = 150 panels
 4. Independently calculate system size: 150 panels x 400 watts DC / 1,000 = 60.0 kW DC.
-5. Run the same PVWatts V8 system configuration against at least 10 valid annual NSRDB weather files for Omaha. Verify that the low/high range is the 10th/90th percentile of those annual AC outputs and that the 14-percent total system loss is applied once. Disclose the light-shading selection without applying an additional shading factor.
+5. Run PVWatts V8 for the Omaha coordinates using the NSRDB TMY dataset, Standard modules, and a fixed roof-mounted array. Verify that one point estimate is returned and that the 14-percent total system loss is applied once. Disclose the light-shading selection without applying an additional shading factor.
 6. Verify that the warehouse type does not alter the energy calculation unless a documented calculation model is added.
 7. Verify that the result distinguishes the nearly flat 2.5-degree roof tilt from mounting equipment that would achieve a recommended tilt.
 8. Recalculate annual electricity-cost savings from the annual production estimate and $0.15/kWh if the savings output is included.
@@ -233,10 +231,10 @@ All primary inputs are labeled with units. Unknown building values use documente
 - The entered azimuth is 180 degrees clockwise from north, which is south-facing.
 - The recommended panel tilt is approximately 35-40 degrees.
 - The recommended panel azimuth is approximately 180 degrees clockwise from north.
-- Annual AC production is shown as a low/high range calculated from the selected NSRDB weather files, not as a fixed-percentage band. The file identifiers and years are recorded with the result.
+- Annual AC production is shown as one estimate from the NSRDB TMY dataset, with the model version and weather source recorded. It is not presented as an interannual range.
 - Installation cost is estimated at $150,000 US.
 - Lifetime ownership cost is estimated at $210,000 US over 25 years.
-- Annual electricity savings are the low/high production estimates multiplied by $0.15 US/kWh and are labeled as gross estimates in U.S. dollars per year.
+- Annual electricity savings are the production point estimate multiplied by $0.15 US/kWh and are labeled as a gross estimate in U.S. dollars per year.
 - The cost estimate uses $2.50 US/watt DC installation cost, $15 US/kW DC/year maintenance cost, and 25 percent of initial installation cost for inverter replacement.
 - The entered 2.5-degree roof tilt and 180-degree azimuth remain visible.
 - Recommended panel tilt is shown only after the app evaluates candidate tilt angles, or the app clearly states that no reliable recommendation is available.
@@ -247,7 +245,7 @@ All primary inputs are labeled with units. Unknown building values use documente
 ### How to know it worked
 
 - Panel count and system size match the independent calculations above.
-- The low/high values match an independent calculation of the 10th/90th percentiles from the recorded per-year outputs. Each per-year PVWatts result is reproducible with the recorded location, configuration, dataset, and file identifier.
+- The annual production value is reproducible with the recorded coordinates, PVWatts configuration, dataset, and weather source.
 - The 150-panel layout is identified as area-based rather than guaranteed.
 - All quantities include units.
 - Warehouse type affects only documented display or cost categorization and does not silently change the energy model.
@@ -293,15 +291,15 @@ All primary inputs are labeled with units. Unknown building values use documente
 
 **What should happen:** The route accepts only the documented fields and valid PVWatts ranges, calls only the fixed PVWatts V8 endpoint, applies the NSRDB dataset and 14-percent system loss, and returns a sanitized result or explicit error.
 
-**How to know it worked:** No API key appears in the browser response or returned configuration; every successful result contains annual AC production, its weather-file ID, the model version, and the configuration used.
+**How to know it worked:** No API key appears in the browser response or returned configuration; every successful result contains annual AC production, the NSRDB dataset and weather source, the model version, and the configuration used.
 
-### Insufficient annual weather files
+### NSRDB TMY data unavailable
 
-**What to test:** Make fewer than 10 valid annual NSRDB weather files available for a location while allowing a PVWatts point estimate.
+**What to test:** Mock the PVWatts response when NSRDB TMY data is unavailable for a valid location.
 
-**What should happen:** The app may show the point estimate, but it does not display a P10/P90 range or a substitute fixed-percentage range. It explains that too few valid weather years were available.
+**What should happen:** The app displays an explicit data-unavailable message and does not fabricate an annual production estimate or range.
 
-**How to know it worked:** The estimate identifies the available data and clearly marks the range as unavailable.
+**How to know it worked:** No production or savings value is displayed as successful, the provider failure is clear, and entered inputs remain available for retry.
 
 ### Boundary and repeatability tests
 
@@ -377,8 +375,8 @@ Nominatim reverse lookup identifies a nearby mapped object, rather than performi
 The application flow is: location and inputs → solar estimate → cost estimate → results. Agree on shared request, result, and error contracts before implementing modules in parallel.
 
 - Resolve an address or map selection to validated coordinates before sending it to the solar estimator. Pass roof, building, panel, and optional cost inputs with explicit units.
-- The solar estimate returns panel count, system size, annual AC production range when at least 10 valid weather years are available, recommended tilt and azimuth when supported, PVWatts version, NSRDB dataset/file identifiers and years, assumptions, and warnings.
-- The cost estimate consumes the solar result and optional electricity price and installation cost. It returns installation cost, lifetime ownership cost, and—when a price is provided—an annual bill-savings range. Keep savings separate from costs.
+- The solar estimate returns panel count, system size, one annual AC production estimate from NSRDB TMY, recommended tilt and azimuth when supported, PVWatts version, weather source, assumptions, and warnings.
+- The cost estimate consumes the solar result and optional electricity price and installation cost. It returns installation cost, lifetime ownership cost, and—when a price is provided—one annual bill-savings estimate. Keep savings separate from costs.
 - Represent invalid input, address lookup, map-provider, and irradiance-data failures explicitly. Preserve user inputs and do not return a success-shaped estimate when required data is unavailable.
 - Use the units and defaults in this specification at module boundaries. Do not duplicate or silently alter assumptions across modules; return the assumptions used with each estimate.
 

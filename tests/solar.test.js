@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { DEFAULTS } from '../src/inputs.js';
+import { estimateSolar, SolarEstimateError, sizeSolarSystem } from '../src/solar.js';
+
+function request(overrides = {}) {
+  return {
+    location: { latitudeDeg: 40.1, longitudeDeg: -111.9, countryCode: 'US' },
+    building: {
+      usableRoofAreaSqFt: 700,
+      roofTiltDeg: 40,
+      roofAzimuthDeg: 90,
+      shading: 'light',
+    },
+    panel: {
+      ratedPowerWattsDc: 400,
+      areaSqFt: DEFAULTS.panelAreaSqFt,
+    },
+    assumptions: [],
+    ...overrides,
+  };
+}
+
+function providerResponse(overrides = {}) {
+  return {
+    ok: true,
+    json: async () => ({
+      annualAcKwh: 12_345.6,
+      dataset: 'nsrdb',
+      modelVersion: '8.0.0',
+      weatherDataSource: 'NSRDB PSM V3 GOES tmy-2020 3.2.0',
+      solarResourceFile: 'resource.csv',
+      configuration: { lossesPercent: 14, moduleType: 0, arrayType: 1 },
+      warnings: [],
+      ...overrides,
+    }),
+  };
+}
+
+test('sizes the Orem system using the roof reserve and panel defaults', () => {
+  const result = sizeSolarSystem(request());
+
+  assert.equal(result.panelCount, 35);
+  assert.equal(result.systemCapacityKwDc, 14);
+  assert.equal(result.usableAreaAfterReserveSqFt, 630);
+});
+
+test('rejects a system that cannot meet the PVWatts minimum capacity', () => {
+  assert.throws(
+    () => sizeSolarSystem(request({
+      building: { usableRoofAreaSqFt: 20 },
+      panel: { ratedPowerWattsDc: 40, areaSqFt: 10 },
+    })),
+    error => error instanceof SolarEstimateError && error.code === 'system-capacity-out-of-range',
+  );
+});
+
+test('posts validated location and sizing inputs to the server route', async () => {
+  let requestedUrl;
+  let requestOptions;
+  const result = await estimateSolar(request(), {
+    fetchImpl: async (url, options) => {
+      requestedUrl = url;
+      requestOptions = options;
+      return providerResponse();
+    },
+  });
+
+  assert.equal(requestedUrl, '/api/pvwatts');
+  assert.equal(requestOptions.method, 'POST');
+  assert.equal(requestOptions.headers['Content-Type'], 'application/json');
+  assert.deepEqual(JSON.parse(requestOptions.body), {
+    latitudeDeg: 40.1,
+    longitudeDeg: -111.9,
+    systemCapacityKwDc: 14,
+    tiltDeg: 40,
+    azimuthDeg: 90,
+  });
+  assert.equal(result.annualAcKwh, 12_345.6);
+  assert.equal(result.dataset, 'nsrdb');
+  assert.equal(result.assumptions[0].code, 'nsrdb-tmy');
+  assert.ok(result.assumptions.some(assumption => assumption.code === 'qualitative-shading'));
+});
+
+test('surfaces provider errors without turning them into a solar result', async () => {
+  await assert.rejects(
+    estimateSolar(request(), {
+      fetchImpl: async () => ({
+        ok: false,
+        json: async () => ({
+          error: 'provider_timeout',
+          message: 'PVWatts did not respond in time.',
+        }),
+      }),
+    }),
+    error => error instanceof SolarEstimateError && error.code === 'provider_timeout',
+  );
+});
+
+test('rejects incomplete successful provider payloads', async () => {
+  await assert.rejects(
+    estimateSolar(request(), {
+      fetchImpl: async () => providerResponse({ weatherDataSource: null }),
+    }),
+    error => error instanceof SolarEstimateError && error.code === 'invalid-provider-response',
+  );
+});

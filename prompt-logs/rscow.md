@@ -216,3 +216,10 @@
 
 **Summary of response:** Selected the PVWatts V8 TMY point-estimate approach, which supersedes the earlier linear-interpolation range choice. Confirmed that PVWatts requires explicit module and array types, then requested approval for standard modules and fixed roof-mounted arrays.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-06 16:55 (local time)
+**Prompt:**
+> standard_fixed_roof
+
+**Summary of response:** Implemented the selected Standard-module, fixed-roof PVWatts TMY estimate flow, including area-based panel sizing, the Vercel proxy integration, visible model assumptions, and focused tests. Updated project documentation to describe a single TMY point estimate rather than an interannual range.
+**Files changed:** api/pvwatts.js, src/solar.js, src/main.js, index.html, styles.css, tests/pvwatts.test.js, tests/solar.test.js, spec.md, README.md, AGENTS.md, prompt-logs/rscow.md
