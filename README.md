@@ -10,7 +10,13 @@ Serve the repository over HTTP with a static file server. For example, with Pyth
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open [Solar Map on localhost, port 8000](http://127.0.0.1:8000). ES modules and provider requests require HTTP; opening `index.html` directly is not supported. No build step, Node installation, API key, or package installation is required. Internet access is needed for the map library, tiles, and address lookup. If Python is not on PATH, use the full path to your installed Python executable or another static server.
+Open [Solar Map on localhost, port 8000](http://127.0.0.1:8000). ES modules and provider requests require HTTP; opening `index.html` directly is not supported. The static front end has no build step or API key requirement. Internet access is needed for the map library, tiles, and address lookup. If Python is not on PATH, use the full path to your installed Python executable or another static server.
+
+## PVWatts serverless route
+
+Vercel deploys `api/pvwatts.js` as `POST /api/pvwatts`. It accepts one NSRDB weather-file ID and a system capacity in kW DC, panel tilt in degrees, and panel azimuth in degrees. The route calls the fixed PVWatts V8 endpoint, applies the 14-percent total system loss, and reads `PVWATTS_API_KEY` from the server environment. It does not discover NSRDB file IDs or calculate multi-year percentiles; the solar module must supply file IDs and aggregate the per-file responses.
+
+For local function testing, create an untracked `.env.local` file containing `PVWATTS_API_KEY=your-key`, link the project with the Vercel CLI, then run `npx vercel dev`. Do not use the Python static server to test the API route; it serves the front end but does not execute Vercel Functions. The route has no application-wide rate limiter yet, so configure one before exposing it as a public production API.
 
 ## Current scope
 

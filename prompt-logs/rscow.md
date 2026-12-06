@@ -181,3 +181,10 @@
 
 **Summary of response:** Outlined a Vercel Node.js function design for securely proxying validated PVWatts requests, including request validation, server-only API-key use, NSRDB file identifiers, explicit provider errors, and local testing.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-06 16:36 (local time)
+**Prompt:**
+> please implement
+
+**Summary of response:** Implemented the Vercel PVWatts proxy route with strict request validation, server-only key use, explicit provider errors, and sanitized provenance. Added focused route tests, documented the route contract and local setup, and ignored local Vercel secrets.
+**Files changed:** api/pvwatts.js, tests/pvwatts.test.js, spec.md, README.md, .gitignore, prompt-logs/rscow.md

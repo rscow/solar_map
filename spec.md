@@ -129,9 +129,12 @@ All primary inputs are labeled with units. Unknown building values use documente
 
 - Use PVWatts V8 with annual NSRDB weather files to calculate production scenarios. Record the model version, exact dataset, file identifiers, and years used.
 - Use a server-side proxy for PVWatts requests. Keep the required API key out of browser code and source control.
+- The Vercel `POST /api/pvwatts` function accepts one NSRDB `fileId`, `systemCapacityKwDc`, `tiltDeg`, and `azimuthDeg` per request. It uses the fixed PVWatts V8 endpoint and the server-only `PVWATTS_API_KEY`; it must not accept a caller-supplied URL, API key, or other unrecognized fields.
+- Send the selected NSRDB file ID as `file_id`, use the `nsrdb` dataset, and apply the 14-percent total system loss once. Leave unspecified PVWatts inputs at their V8 defaults and preserve the provider-reported input configuration, excluding credentials, with the result.
+- Return annual AC production in kWh, the weather-file identifier, dataset, model version, provider source metadata, configuration, and warnings. Represent invalid requests, missing server configuration, timeouts, and provider failures with explicit non-success responses.
 - If fewer than 10 valid annual weather files are available for a location, report that a P10/P90 range cannot be calculated rather than inventing one.
 - Use a deterministic, documented percentile method for P10/P90 calculations and the same method in tests.
-- Reference documentation: [PVWatts V8 API](https://developer.nlr.gov/docs/solar/pvwatts/v8/), [PVWatts system losses](https://pvwatts.nlr.gov/docs/help_system_sysloss.php), and [NLR weather-file uncertainty guidance](https://samrepo.nlr.gov/help/pvuncertainty.html).
+- Reference documentation: [PVWatts V8 API](https://developer.nlr.gov/docs/solar/pvwatts/v8/), [NSRDB Solar Dataset Query V2 API](https://developer.nlr.gov/docs/solar/data-query/v2/), [PVWatts system losses](https://pvwatts.nlr.gov/docs/help_system_sysloss.php), and [NLR weather-file uncertainty guidance](https://samrepo.nlr.gov/help/pvuncertainty.html).
 - Address lookup, map display, and irradiance data failures should return nonblocking messages and preserve entered values.
 
 # Validation
@@ -283,6 +286,14 @@ All primary inputs are labeled with units. Unknown building values use documente
 **What should happen:** The app shows a plain-language provider or data-unavailable state, preserves entered inputs, and does not substitute false irradiance or cost data.
 
 **How to know it worked:** Each failure state is visible, no estimate is presented as complete, and the user can retry or correct the input.
+
+### PVWatts proxy
+
+**What to test:** Send valid and invalid JSON requests to `POST /api/pvwatts` with the provider mocked. Also test a missing `PVWATTS_API_KEY`, an upstream timeout or error, and a response without annual production or model-version metadata.
+
+**What should happen:** The route accepts only the documented fields and valid PVWatts ranges, calls only the fixed PVWatts V8 endpoint, applies the NSRDB dataset and 14-percent system loss, and returns a sanitized result or explicit error.
+
+**How to know it worked:** No API key appears in the browser response or returned configuration; every successful result contains annual AC production, its weather-file ID, the model version, and the configuration used.
 
 ### Insufficient annual weather files
 
