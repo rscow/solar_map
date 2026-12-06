@@ -1,4 +1,5 @@
 {
+  "cityAliases": { "nsl": "North Salt Lake" },
   "geocoderBaseUrl": "https://nominatim.openstreetmap.org/",
   "tileUrl": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
   "tileAttribution": "© <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors",

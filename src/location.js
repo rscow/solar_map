@@ -1,20 +1,5 @@
 import { InputError, parseCoordinates, validateLocation } from './inputs.js';
-
-const HOUSE_NUMBER = /^\d+[a-z]?(?:[-/]\d+[a-z]?)?\s+/i;
-const STREET_END = /\b(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|court|ct|circle|cir|way|place|pl|parkway|pkwy|terrace|ter|highway|hwy|trail|trl)\.?(?:\s+(?:n|s|e|w|ne|nw|se|sw))?(?:\s+|,\s*)(.+)$/i;
-
-function searchQueries(query) {
-  // Keep the user's city/state/country qualifiers; never substitute a default city.
-  const withoutUnit = query.replace(/(?:,?\s+)(?:(?:apt\.?|apartment|suite|ste\.?|unit)\s*#?\s*|#\s*)[\w-]+/gi, '').replace(/\s+/g, ' ').trim();
-  const withoutNumber = withoutUnit.replace(HOUSE_NUMBER, '');
-  const queries = [query, withoutUnit, withoutNumber];
-  if (HOUSE_NUMBER.test(withoutUnit)) {
-    const comma = withoutUnit.indexOf(',');
-    const locality = comma >= 0 ? withoutUnit.slice(comma + 1).trim() : withoutNumber.match(STREET_END)?.[1];
-    if (locality) queries.push(locality);
-  }
-  return [...new Set(queries)].filter(Boolean);
-}
+import { planAddressSearch, addressMatch, compareAddressMatches } from './address-search.js';
 
 function normalizePlace(place, coordinates) {
   if (!place || typeof place !== 'object' || !place.address) {
@@ -60,24 +45,29 @@ export function createLocationProvider(config, { fetchImpl = fetch, minIntervalM
     async search(address) {
       const query = address.trim();
       if (!query) throw new InputError('invalid-input', 'Enter a U.S. address or place.', 'address');
-      const houseNumber = query.match(HOUSE_NUMBER)?.[0].trim().toLowerCase();
-      for (const candidate of searchQueries(query)) {
+      const plan = planAddressSearch(query, config.cityAliases);
+      const suggestions = new Map();
+      const ranked = () => [...suggestions.values()].sort(compareAddressMatches).slice(0, 5).map(item => item.location);
+      for (const candidate of plan.queries) {
         const places = await get('search', { q: candidate, countrycodes: 'us', limit: '5' });
         if (!Array.isArray(places)) throw new InputError('address-lookup-failed', 'Address lookup returned unexpected data. Please retry.');
-        if (!places.length) continue;
-        const matches = places.map(place => ({
-          ...normalizePlace(place),
-          // A response to the full query may itself be a street or a city.
-          matchType: candidate !== query || (houseNumber && String(place.address.house_number ?? '').toLowerCase() !== houseNumber) ? 'close' : 'search',
-        }));
-        const seen = new Set();
-        return matches.filter(place => {
-          const key = `${place.latitudeDeg},${place.longitudeDeg}`;
-          if (seen.has(key)) return false;
-          seen.add(key);
-          return true;
-        }).slice(0, 5);
+        let complete = false;
+        for (const place of places) {
+          const location = normalizePlace(place);
+          const match = addressMatch(place, plan);
+          location.matchType = plan.houseNumber
+            ? (match.complete && match.context ? 'search' : 'close')
+            : (candidate === plan.queries[0] ? 'search' : 'close');
+          if (match.complete && !match.context) location.matchNote = 'House and street match; city, state, or ZIP is unconfirmed.';
+          const key = `${location.latitudeDeg},${location.longitudeDeg}`;
+          const previous = suggestions.get(key);
+          if (!previous || compareAddressMatches(match, previous) < 0) suggestions.set(key, { ...match, location });
+          if (match.complete && (candidate !== plan.queries[0] || match.context)) complete = true;
+        }
+        // Keep looking past broad city/street hits while the house is unresolved.
+        if (suggestions.size && (!plan.houseNumber || complete)) return ranked();
       }
+      if (suggestions.size) return ranked();
       throw new InputError('address-not-found', 'No close U.S. matches were found. Add a city and state, check the spelling, or choose a point on the map.', 'address');
     },
     async reverse(latitude, longitude) {

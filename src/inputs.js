@@ -69,7 +69,7 @@ export function buildEstimateRequest(raw, location) {
   }
   if (errors.length) return { ok: false, errors };
   const assumptions = [];
-  if (location.matchType === 'close') assumptions.push({ code: 'approximate-location', message: 'The selected location is a close address match and may represent a street or area rather than the requested roof. Verify the location before interpreting estimates.' });
+  if (location.matchType === 'close') assumptions.push({ code: 'approximate-location', message: 'The selected location is a close address match. Its house, street, city, state, or ZIP may differ from the requested roof. Verify the location before interpreting estimates.' });
   if (!String(raw.roofAzimuthDeg ?? '').trim()) assumptions.push({ code: 'south-facing-roof', message: 'Unknown roof azimuth assumed south-facing at 180 degrees clockwise from north.' });
   if (!String(raw.ratedPowerWattsDc ?? '').trim()) assumptions.push({ code: 'typical-panel-power', message: 'Panel rating defaults to 400 watts DC.' });
   if (!String(raw.panelAreaSqFt ?? '').trim()) assumptions.push({ code: 'typical-panel-area', message: 'Panel area uses 65.4 inches × 39.4 inches converted to square feet.' });

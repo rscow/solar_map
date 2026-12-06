@@ -85,7 +85,7 @@ await test('Coordinates reject invalid latitude/longitude and preserve degree bo
   equal(parseCoordinates('-90', '180'), { latitudeDeg: -90, longitudeDeg: 180 });
 });
 
-const config = { geocoderBaseUrl: 'https://fixture.invalid/' };
+const config = { geocoderBaseUrl: 'https://fixture.invalid/', cityAliases: { nsl: 'North Salt Lake' } };
 await test('Geocoder restricts searches to U.S., caches repeats and serializes rate limits', async () => {
   let clock = 0;
   const starts = [];
@@ -137,7 +137,7 @@ function scriptedSearch(responses) {
   });
   return { provider, queries, starts };
 }
-const mainStreet = { ...providerPlace(orem), display_name: 'Main Street, Orem, Utah, United States', address: { country_code: 'us', road: 'Main Street' } };
+const mainStreet = { ...providerPlace(orem), display_name: 'Main Street, Orem, Utah, United States', address: { country_code: 'us', road: 'Main Street', city: 'Orem', state: 'Utah' } };
 const centerStreet = { ...providerPlace({ ...orem, latitudeDeg: 40.297 }), display_name: 'Main Street near Center Street, Orem, Utah, United States' };
 
 await test('A complete house match uses only the original search', async () => {
@@ -148,39 +148,39 @@ await test('A complete house match uses only the original search', async () => {
   equal(matches[0].matchType, 'search');
 });
 await test('Missing house address returns distinct street suggestions and caches the entire retry path', async () => {
-  const f = scriptedSearch([[], [mainStreet, mainStreet, centerStreet]]);
+  const f = scriptedSearch([[], [], [mainStreet, mainStreet, centerStreet], [], []]);
   const matches = await f.provider.search('123 Main Street, Orem, UT');
-  equal(f.queries, ['123 Main Street, Orem, UT', 'Main Street, Orem, UT']);
+  equal(f.queries, ['123 Main Street, Orem, UT', '123 Main Street, UT', 'Main Street, Orem, UT', 'Main Street, UT', 'Orem, UT']);
   equal(matches.length, 2);
   assert(matches.every(match => match.matchType === 'close'));
   assert(f.starts[1] - f.starts[0] >= 1100);
   equal(await f.provider.search('123 Main Street, Orem, UT'), matches);
-  equal(f.queries.length, 2);
+  equal(f.queries.length, 5);
 });
 await test('Unit and street relaxation preserve locality qualifiers and stay bounded', async () => {
-  const f = scriptedSearch([[], [], [], [providerPlace(orem)]]);
+  const f = scriptedSearch([[], [], [], [], [], [providerPlace(orem)]]);
   const matches = await f.provider.search('123 Main Street Apt 4, Orem, UT 84058, USA');
-  equal(f.queries, ['123 Main Street Apt 4, Orem, UT 84058, USA', '123 Main Street, Orem, UT 84058, USA', 'Main Street, Orem, UT 84058, USA', 'Orem, UT 84058, USA']);
+  equal(f.queries, ['123 Main Street Apt 4, Orem, UT 84058, USA', '123 Main Street, Orem, UT 84058, USA', '123 Main Street, UT, 84058, USA', 'Main Street, Orem, UT 84058, USA', 'Main Street, UT, 84058, USA', 'Orem, UT 84058, USA']);
   equal(matches[0].matchType, 'close');
   for (let i = 1; i < f.starts.length; i++) assert(f.starts[i] - f.starts[i - 1] >= 1100);
 });
 await test('Addresses without commas can fall back to the locality after a street suffix', async () => {
-  const f = scriptedSearch([[], [], [providerPlace(orem)]]);
+  const f = scriptedSearch([[], [], [], [], [providerPlace(orem)]]);
   const matches = await f.provider.search('123 Main St Orem UT');
-  equal(f.queries, ['123 Main St Orem UT', 'Main St Orem UT', 'Orem UT']);
+  equal(f.queries, ['123 Main St Orem UT', '123 Main St, UT', 'Main St, Orem UT', 'Main St, UT', 'Orem UT']);
   equal(matches[0].matchType, 'close');
 });
 await test('Full-query street or different-house results are marked approximate', async () => {
   for (const place of [mainStreet, { ...mainStreet, address: { ...mainStreet.address, house_number: '125' } }]) {
-    const f = scriptedSearch([[place]]);
+    const f = scriptedSearch([[place], [], [], [], []]);
     equal((await f.provider.search('123 Main Street, Orem, UT'))[0].matchType, 'close');
-    equal(f.queries.length, 1);
+    equal(f.queries.length, 5);
   }
 });
 await test('Fallback empty, foreign, malformed and network errors cannot confirm locations', async () => {
-  const empty = scriptedSearch([[], [], []]);
+  const empty = scriptedSearch([[], [], [], [], []]);
   await rejects(() => empty.provider.search('123 Main St, Orem, UT'), 'address-not-found');
-  equal(empty.queries.length, 3);
+  equal(empty.queries.length, 5);
   const foreign = scriptedSearch([[], [providerPlace({ ...orem, countryCode: 'CA' })]]);
   await rejects(() => foreign.provider.search('123 Main St, Toronto, Canada'), 'unsupported-location');
   equal(foreign.queries, ['123 Main St, Toronto, Canada', 'Main St, Toronto, Canada']);
@@ -192,10 +192,75 @@ await test('Fallback empty, foreign, malformed and network errors cannot confirm
 });
 await test('Suggestions are capped and blank searches never call the provider', async () => {
   const places = Array.from({ length: 8 }, (_, index) => ({ ...mainStreet, lat: String(40.29 + index / 1000) }));
-  const f = scriptedSearch([[], places]);
+  const f = scriptedSearch([[], places, [], [], []]);
   await rejects(() => f.provider.search('   '), 'invalid-input');
   equal(f.queries.length, 0);
   equal((await f.provider.search('123 Main St, Orem, UT')).length, 5);
+});
+
+const nslHouse = {
+  ...providerPlace({ ...orem, latitudeDeg: 40.84, longitudeDeg: -111.91 }),
+  display_name: '123 Main Street, North Salt Lake, Utah, United States',
+  address: { country_code: 'us', house_number: '123', road: 'Main Street', city: 'North Salt Lake', state: 'Utah' },
+};
+await test('NSL city aliases are expanded case-insensitively with and without commas', async () => {
+  for (const query of ['123 Main St, nsl, UT', '123 Main St NSL ut', '123 Main St, N.S.L., Utah']) {
+    const f = scriptedSearch([[nslHouse]]);
+    const matches = await f.provider.search(query);
+    equal(f.queries, ['123 Main St, North Salt Lake, UT']);
+    equal(matches[0].matchType, 'search');
+  }
+});
+await test('Utah grid streets retain the house number and directions when NSL is expanded', async () => {
+  const place = { ...nslHouse, address: { ...nslHouse.address, road: 'East 1100 North' } };
+  const f = scriptedSearch([[place]]);
+  equal((await f.provider.search('123 E 1100 N nsl UT'))[0].matchType, 'search');
+  equal(f.queries, ['123 E 1100 N, North Salt Lake, UT']);
+});
+await test('Alias expansion does not rewrite street names containing NSL', async () => {
+  const place = { ...mainStreet, address: { ...mainStreet.address, house_number: '123', road: 'NSL Drive' } };
+  const f = scriptedSearch([[place]]);
+  await f.provider.search('123 NSL Drive, Orem, UT');
+  equal(f.queries, ['123 NSL Drive, Orem, UT']);
+});
+await test('Unknown city abbreviations relax city before house number and disclose uncertainty', async () => {
+  const f = scriptedSearch([[], [nslHouse]]);
+  const matches = await f.provider.search('123 Main St, xyz, UT');
+  equal(f.queries, ['123 Main St, xyz, UT', '123 Main St, UT']);
+  equal(matches[0].matchType, 'close');
+  assert(matches[0].matchNote.includes('city, state, or ZIP is unconfirmed'));
+});
+await test('A city-only result cannot stop a search before a full street-address retry', async () => {
+  const city = { ...providerPlace(orem), address: { country_code: 'us', city: 'North Salt Lake', state: 'Utah' } };
+  const f = scriptedSearch([[city], [nslHouse]]);
+  const matches = await f.provider.search('123 Main St, NSL, UT');
+  equal(f.queries, ['123 Main St, North Salt Lake, UT', '123 Main St, UT']);
+  equal(matches[0].label, nslHouse.display_name);
+  equal(matches[1].matchType, 'close');
+});
+await test('House and street agreement outrank city/state, which break address ties', async () => {
+  const sameHouseWrongRoad = { ...mainStreet, lat: '40.81', address: { ...nslHouse.address, road: 'Other Street' } };
+  const sameRoadWrongHouse = { ...mainStreet, lat: '40.82', address: { ...nslHouse.address, house_number: '125' } };
+  const wrongCity = { ...nslHouse, lat: '40.83', address: { ...nslHouse.address, city: 'Orem' } };
+  const wrongState = { ...nslHouse, lat: '40.85', address: { ...nslHouse.address, state: 'Arizona' } };
+  const f = scriptedSearch([[sameHouseWrongRoad, sameRoadWrongHouse, wrongCity, wrongState, nslHouse]]);
+  const matches = await f.provider.search('123 Main St, NSL, UT');
+  equal(matches.map(match => match.latitudeDeg), [40.84, 40.85, 40.83, 40.82, 40.81]);
+  equal(matches[0].matchType, 'search');
+  assert(matches.slice(1).every(match => match.matchType === 'close'));
+});
+await test('Directions distinguish streets even when house numbers and cities agree', async () => {
+  const east = { ...nslHouse, address: { ...nslHouse.address, road: 'East 1100 North' } };
+  const west = { ...east, lat: '40.86', address: { ...east.address, road: 'West 1100 North' } };
+  const f = scriptedSearch([[west, east]]);
+  const matches = await f.provider.search('123 E 1100 N, NSL, UT');
+  equal(matches[0].latitudeDeg, 40.84);
+  equal(matches[1].matchType, 'close');
+});
+await test('An address supplied without a city still prioritizes house and street', async () => {
+  const f = scriptedSearch([[nslHouse]]);
+  equal((await f.provider.search('123 Main St'))[0].matchType, 'search');
+  equal(f.queries, ['123 Main St']);
 });
 
 const html = (await (await fetch('../index.html')).text()).replace('<script type="module" src="src/main.js"></script>', '').replace('<head>', '<head><base href="/">');
@@ -371,6 +436,14 @@ await test('Close-match options require confirmation and disclose approximation 
   f.submit('estimate-form');
   equal(f.requests.length, 2);
   assert(!f.requests[1].assumptions.some(item => item.code === 'approximate-location'));
+});
+await test('An address match with unconfirmed locality displays its qualification before selection', async () => {
+  const result = { ...orem, matchType: 'close', matchNote: 'House and street match; city, state, or ZIP is unconfirmed.' };
+  const f = await fixture({ provider: { search: async () => [result] } });
+  await f.search();
+  assert(f.$('search-results').textContent.includes(result.matchNote));
+  f.$('search-results').querySelector('button').click();
+  assert(f.$('location-status').textContent.includes('Verify the full address'));
 });
 await test('Editing a search while fallback is pending discards its suggestions and permits retry', async () => {
   let resolveFallback;

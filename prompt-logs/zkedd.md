@@ -90,3 +90,10 @@
 
 **Summary of response:** Verified that the previous address-search prompt was already logged verbatim with its response summary and changed files, and appended this prompt in the required format. Confirmed that every future prompt will continue to be logged in prompt-logs/zkedd.md according to AGENTS.md.
 **Files changed:** prompt-logs/zkedd.md
+
+## 2026-12-05 21:28 (local time)
+**Prompt:**
+> The multiple suggestion options are good, but it's not working if the address includes an abbreviated city name. For example, "nsl" is an abbreviation for north salt lake, but when I include nsl in an address, it looks like it confuses the system. fix this issue so the matching system prioritizes the address number and street name, and then considers cities and states
+
+**Summary of response:** Added configurable NSL-to-North Salt Lake city expansion, street-aware parsing for comma-separated and Utah-grid addresses, retries that preserve house and street before relaxing city context, and ranking that puts house/street agreement ahead of city/state/ZIP. Kept mismatched or unconfirmed locality results explicitly approximate, preserved the existing user edit in this log, and updated the specification and documentation. All 57 deterministic browser tests passed; a live check confirmed equivalent NSL spellings and cache reuse, while the provider did not confirm the published City Hall address and returned other-city matches labeled approximate.
+**Files changed:** src/address-search.js, src/location.js, src/app.js, src/inputs.js, config.json, tests/validation.js, spec.md, README.md, prompt-logs/zkedd.md

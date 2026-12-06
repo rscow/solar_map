@@ -33,7 +33,7 @@ document.getElementById('estimate-form').addEventListener('solar-map:request-inv
 });
 ```
 
-`src/inputs.js` contains pure validation and centralized input defaults. `src/location.js` adapts the geocoder. `src/map.js` adapts Leaflet. `src/app.js` connects the form and dependencies; `src/main.js` supplies live providers. Tests inject deterministic providers at the same boundary.
+`src/inputs.js` contains pure validation and centralized input defaults. `src/address-search.js` interprets addresses and ranks matches; `src/location.js` adapts the geocoder. `src/map.js` adapts Leaflet. `src/app.js` connects the form and dependencies; `src/main.js` supplies live providers. Tests inject deterministic providers at the same boundary.
 
 ## Provider limits and privacy
 
@@ -41,7 +41,9 @@ Provider endpoints can be changed in `config.json` without changing application 
 
 Searches transmit addresses, and map/coordinate selections transmit coordinates, to the provider. Neither is persisted in browser storage or sent to the estimate module. Reverse lookup returns a nearby mapped address; its country code is a screening check, not an exact parcel/border determination. Confirm the selected map marker.
 
-When a full search returns no results, the app makes a bounded series of broader queries: remove apartment/unit details, remove the house number, then try the remaining city/state/locality when identifiable. All queries retain the provider's U.S. restriction and use the same cache and rate limiter. Up to five distinct matches are shown. Broader results and full-query results missing the entered house number are labeled approximate; select one and refine the marker at your roof. Approximation is disclosed in the estimate request assumptions. This improves recovery from missing house numbers and some misspellings, but cannot guarantee a corrected street or an exact address absent from the provider. Provider outages show an error instead of triggering broader searches.
+City aliases are configured in `config.json`; `nsl` expands to `North Salt Lake`, including mixed-case and dotted forms, only when used as a city. The text the user typed stays in the field. Searches prioritize the house number and street: try the full address, omit unit details, then relax a problematic city within the supplied state or ZIP code while retaining the house and street. Broader street and locality searches follow only after those attempts, with at most six serialized queries. Ambiguous addresses are easier to interpret when commas separate the street, city, and state; unknown city acronyms are never guessed.
+
+Results are ranked by house-and-street agreement, then street, then house number, with city/state/ZIP agreement breaking ties. Common street and compass abbreviations are normalized, retaining east/west and other directional distinctions. A city-only result does not stop attempts to find the house address. All queries retain the provider's U.S. restriction and use the same cache and rate limiter. Up to five distinct matches are shown. Unresolved house/street or locality context is labeled approximate; select one and refine the marker at your roof. Approximation is disclosed in the estimate request assumptions. Exact addresses remain limited by provider coverage. Provider outages show an error instead of triggering broader searches.
 
 ## Validation
 

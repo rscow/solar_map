@@ -48,7 +48,7 @@ export function mountLocationInputs({ provider, mapFactory, config, root = docum
     $('selected-location').textContent = location.label;
     $('selected-coordinates').textContent = `${location.latitudeDeg.toFixed(5)} degrees latitude, ${location.longitudeDeg.toFixed(5)} degrees longitude`;
     $('location-status').textContent = location.matchType === 'close'
-      ? 'Approximate location selected. This may be a street or area rather than your roof. Check the marker and click your roof on the map to refine it.'
+      ? 'Approximate location selected. The house, street, city, state, or ZIP may differ from your entry. Verify the full address and click your roof on the map to refine it.'
       : 'U.S. location selected. Check the map marker before continuing.';
     $('latitude').value = String(location.latitudeDeg);
     $('longitude').value = String(location.longitudeDeg);
@@ -89,7 +89,7 @@ export function mountLocationInputs({ provider, mapFactory, config, root = docum
         if (result.matchType === 'close') {
           const note = root.createElement('span');
           note.className = 'search-result-note';
-          note.textContent = 'Close match · approximate location';
+          note.textContent = result.matchNote || 'Close match · approximate location';
           button.append(note);
         }
         button.append(root.createTextNode(result.label));
