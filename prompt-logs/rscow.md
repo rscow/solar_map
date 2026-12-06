@@ -188,3 +188,10 @@
 
 **Summary of response:** Implemented the Vercel PVWatts proxy route with strict request validation, server-only key use, explicit provider errors, and sanitized provenance. Added focused route tests, documented the route contract and local setup, and ignored local Vercel secrets.
 **Files changed:** api/pvwatts.js, tests/pvwatts.test.js, spec.md, README.md, .gitignore, prompt-logs/rscow.md
+
+## 2026-12-06 16:41 (local time)
+**Prompt:**
+> how do i put the key in the ignored file
+
+**Summary of response:** Verified that `.env.local` is ignored and explained how to create it locally with the PVWatts key, restart local Vercel development, and avoid committing or sharing the credential.
+**Files changed:** prompt-logs/rscow.md
