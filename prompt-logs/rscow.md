@@ -122,6 +122,14 @@
 **Summary of response:** Confirmed the multi-year P10/P90 approach and the PVWatts default-loss treatment, with qualitative shading categories disclosed but not separately applied.
 **Files changed:** spec.md, prompt-logs/rscow.md
 
+## 2026-12-06 15:56 (local time)
+**Prompt:**
+> provider_access=server_proxy
+> constraints=We don't have a backend. This is simply an estimator
+
+**Summary of response:** Noted the choice of a server-side PVWatts proxy and the constraint that the project currently has no backend; requested clarification on whether to add a minimal proxy or keep the app client-only with a different model.
+**Files changed:** prompt-logs/rscow.md
+
 ## 2026-12-06 15:55 (local time)
 **Prompt:**
 > range_method=p10_p90
