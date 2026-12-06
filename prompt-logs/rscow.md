@@ -174,3 +174,10 @@
 
 **Summary of response:** Explained how to add the PVWatts credential as a Vercel environment variable and clarified that an environment variable does not itself create the serverless proxy endpoint. Noted that the existing map and address providers do not need API keys.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-06 16:34 (local time)
+**Prompt:**
+> how do i implement the /api/pvwatts route
+
+**Summary of response:** Outlined a Vercel Node.js function design for securely proxying validated PVWatts requests, including request validation, server-only API-key use, NSRDB file identifiers, explicit provider errors, and local testing.
+**Files changed:** prompt-logs/rscow.md
