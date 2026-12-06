@@ -160,3 +160,10 @@
 
 **Summary of response:** Confirmed the multi-year P10/P90 approach and the PVWatts default-loss treatment, with qualitative shading categories disclosed but not separately applied.
 **Files changed:** spec.md, prompt-logs/rscow.md
+
+## 2026-12-06 16:21 (local time)
+**Prompt:**
+> To link a GitHub repository, you need to install the GitHub integration first. Make sure there aren't any typos and that you have access to the repository if it's private.
+
+**Summary of response:** Explained that Vercel needs its GitHub App installed and granted repository access, and noted the project's canonical repository name after GitHub's move.
+**Files changed:** prompt-logs/rscow.md
