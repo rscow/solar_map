@@ -70,3 +70,10 @@
 
 **Summary of response:** Added team ownership, shared module boundaries and data flow, and staged integration and validation guidance to the Team Workflow section of spec.md.
 **Files changed:** spec.md, prompt-logs/rscow.md
+
+## 2026-12-06 15:14 (local time)
+**Prompt:**
+> pull the most recent changes to github and summarize what was done
+
+**Summary of response:** Fast-forwarded to the latest team changes, reviewed the new location/input implementation and address-matching behavior, and ran the deterministic browser suite with 57 tests passing. Confirmed solar-estimation and cost/results modules are still pending.
+**Files changed:** .gitignore, README.md, config.json, index.html, prompt-logs/zkedd.md, spec.md, src/address-search.js, src/app.js, src/inputs.js, src/location.js, src/main.js, src/map.js, styles.css, tests/validation.html, tests/validation.js, tools/validate.py, prompt-logs/rscow.md
