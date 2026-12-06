@@ -122,6 +122,13 @@
 **Summary of response:** Confirmed the multi-year P10/P90 approach and the PVWatts default-loss treatment, with qualitative shading categories disclosed but not separately applied.
 **Files changed:** spec.md, prompt-logs/rscow.md
 
+## 2026-12-06 16:13 (local time)
+**Prompt:**
+> how can i configure the serverless host?
+
+**Summary of response:** Recommended a Vercel deployment for the static app and outlined the GitHub import, project settings, secret environment variable, and server-side PVWatts function setup. Clarified that the dashboard can host the project, but the API route still needs implementation and must validate requests rather than act as an open proxy.
+**Files changed:** prompt-logs/rscow.md
+
 ## 2026-12-06 16:10 (local time)
 **Prompt:**
 > is there anything else that needs to be done before stage 2?
