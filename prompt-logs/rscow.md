@@ -195,3 +195,10 @@
 
 **Summary of response:** Verified that `.env.local` is ignored and explained how to create it locally with the PVWatts key, restart local Vercel development, and avoid committing or sharing the credential.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-06 16:45 (local time)
+**Prompt:**
+> can we move on to the next stage?
+
+**Summary of response:** Confirmed the next solar stage is implementing NSRDB file selection and the annual PVWatts estimate flow. Paused before choosing the still-undecided P10/P90 interpolation method and did not inspect the attached environment file.
+**Files changed:** prompt-logs/rscow.md
