@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Solar Map · Explore your roof</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="src/main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#roof-area">Skip to roof inputs</a>
+  <header class="site-header">
+    <a class="brand" href="./" aria-label="Solar Map home"><span class="sun" aria-hidden="true">☀</span> Solar Map</a>
+    <span class="header-note">A clearer starting point for rooftop solar</span>
+    <span class="badge">U.S. locations</span>
+  </header>
+  <main class="workspace">
+    <aside class="input-panel" aria-label="Location and roof inputs">
+      <div class="intro"><p class="eyebrow">EXPLORE YOUR ROOF</p><h1>Start with your place.</h1><p>Choose a location and tell us about your usable roof.</p></div>
+      <section aria-labelledby="location-heading">
+        <h2 id="location-heading">Location</h2>
+        <form id="search-form" novalidate autocomplete="off">
+          <label for="address">U.S. address or place</label>
+          <div class="search-row"><input id="address" name="address" type="search" placeholder="Street address, city, state" aria-describedby="address-error search-note"><button id="search-button" type="submit">Find</button></div>
+          <p id="address-error" class="field-error"></p>
+          <p id="search-note" class="hint">Search sends your entry to OpenStreetMap’s Nominatim service. This app does not save address history.</p>
+        </form>
+        <ul id="search-results" class="search-results" aria-label="Choose a matching location"></ul>
+        <details id="coordinate-details"><summary>Choose by coordinates</summary>
+          <form id="coordinate-form" novalidate autocomplete="off">
+            <p class="hint">You can also click the map. We verify the country before accepting a point.</p>
+            <div class="field-pair">
+              <div><label for="latitude">Latitude (degrees)</label><input id="latitude" inputmode="decimal" type="text" aria-describedby="latitude-error"><p class="field-error" id="latitude-error"></p></div>
+              <div><label for="longitude">Longitude (degrees)</label><input id="longitude" inputmode="decimal" type="text" aria-describedby="longitude-error"><p class="field-error" id="longitude-error"></p></div>
+            </div>
+            <button id="coordinate-button" class="secondary" type="submit">Use coordinates</button>
+          </form>
+        </details>
+        <p id="location-status" class="status" role="status" aria-live="polite">Choose a U.S. location to begin.</p>
+        <p id="location-error" class="field-error" role="alert"></p>
+      </section>
+      <form id="estimate-form" novalidate autocomplete="off">
+        <section aria-labelledby="roof-heading">
+          <h2 id="roof-heading">Your roof</h2>
+          <p class="hint">Enter roof properties yourself. The map does not detect roof geometry.</p>
+          <label for="building-type">Building type</label>
+          <select id="building-type" name="buildingType" aria-describedby="building-type-error"><option value="">Choose building type</option><option value="residential">Residential</option><option value="commercial">Commercial</option><option value="warehouse">Warehouse</option><option value="other">Other</option></select><p id="building-type-error" class="field-error"></p>
+          <label for="roof-area">Usable roof area (square feet)</label>
+          <input id="roof-area" name="usableRoofAreaSqFt" type="text" inputmode="decimal" placeholder="Enter usable area" aria-describedby="roof-area-hint roof-area-error"><p id="roof-area-hint" class="hint">Exclude setbacks, obstructions, and unusable areas. A further 10 percent area reserve applies.</p><p id="roof-area-error" class="field-error"></p>
+          <div class="field-pair">
+            <div><label for="roof-tilt">Roof tilt (degrees)</label><input id="roof-tilt" name="roofTiltDeg" type="text" inputmode="decimal" placeholder="Enter tilt" aria-describedby="roof-tilt-hint roof-tilt-error"><p id="roof-tilt-hint" class="hint">Between 0 degrees (flat) and 90 degrees.</p><p id="roof-tilt-error" class="field-error"></p></div>
+            <div><label for="roof-azimuth">Roof azimuth (degrees)</label><input id="roof-azimuth" name="roofAzimuthDeg" type="text" inputmode="decimal" placeholder="Unknown" aria-describedby="roof-azimuth-hint roof-azimuth-error"><p id="roof-azimuth-hint" class="hint">Clockwise from north, from 0 degrees to 360 degrees. Leave blank to assume south at 180 degrees.</p><p id="roof-azimuth-error" class="field-error"></p></div>
+          </div>
+          <label for="shading">Approximate shading</label>
+          <select id="shading" name="shading" aria-describedby="shading-error"><option value="">Choose shading level</option><option value="none">None</option><option value="light">Light</option><option value="medium">Medium</option><option value="heavy">Heavy</option></select><p id="shading-error" class="field-error"></p>
+        </section>
+        <section aria-labelledby="system-heading">
+          <h2 id="system-heading">Panel &amp; optional costs</h2>
+          <label for="panel-option">Panel option</label>
+          <select id="panel-option" name="panelOption" aria-describedby="panel-option-error"><option value="typical">Typical panel</option><option value="custom">Custom panel specifications</option></select><p id="panel-option-error" class="field-error"></p>
+          <p class="hint">Typical panel: 400 watts DC, 65.4 inches × 39.4 inches. Optional overrides below use these defaults when blank.</p>
+          <div class="field-pair">
+            <div><label for="panel-power">Panel rating (watts DC)</label><input id="panel-power" name="ratedPowerWattsDc" type="text" inputmode="decimal" placeholder="Default: 400 watts DC" aria-describedby="panel-power-error"><p id="panel-power-error" class="field-error"></p></div>
+            <div><label for="panel-area">Panel area (square feet)</label><input id="panel-area" name="panelAreaSqFt" type="text" inputmode="decimal" placeholder="Default: 17.894 square feet" aria-describedby="panel-area-error"><p id="panel-area-error" class="field-error"></p></div>
+          </div>
+          <label for="electricity-price">Electricity price (U.S. dollars/kWh, optional)</label><input id="electricity-price" name="electricityPriceUsdPerKwh" type="text" inputmode="decimal" placeholder="Leave blank to omit bill savings" aria-describedby="electricity-price-error"><p id="electricity-price-error" class="field-error"></p>
+          <label for="installation-cost">Installation cost (U.S. dollars, optional)</label><input id="installation-cost" name="installationCostUsd" type="text" inputmode="decimal" placeholder="Leave blank to use future cost estimates" aria-describedby="installation-cost-error"><p id="installation-cost-error" class="field-error"></p>
+        </section>
+        <div class="submit-area"><p id="input-error-summary" class="field-error" role="alert"></p><button id="estimate-button" class="primary" type="submit">Prepare estimate</button><p class="hint">Planning estimates only. Not an engineering design or installer quote.</p></div>
+      </form>
+    </aside>
+    <section class="map-panel" aria-label="Location map and selection">
+      <div class="map-heading"><div><p class="eyebrow">FIND YOUR STARTING POINT</p><h2>A place for solar.</h2></div><span class="map-caption">Select a roof location on the map</span></div>
+      <div id="map" aria-label="Interactive location map"></div>
+      <div id="map-message" class="map-message" role="status">Loading the map…</div>
+      <button id="retry-map" class="secondary retry-map" type="button" hidden>Retry map</button>
+      <div class="selection-card"><span class="selection-dot" aria-hidden="true"></span><div><p class="eyebrow">SELECTED LOCATION</p><p id="selected-location">Your location will appear here.</p><p id="selected-coordinates" class="hint"></p></div></div>
+      <section class="handoff-card" aria-labelledby="handoff-heading"><div class="handoff-icon" aria-hidden="true">↗</div><div><h2 id="handoff-heading">Your roof, in context.</h2><p id="request-status" role="status" aria-live="polite">Start with your location and roof inputs. Solar production and cost estimates will be available when those modules are connected.</p></div></section>
+    </section>
+  </main>
+  <noscript><p>Enable JavaScript to select a location and validate roof inputs.</p></noscript>
+</body>
+</html>

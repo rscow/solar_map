@@ -1,0 +1,7 @@
+{
+  "geocoderBaseUrl": "https://nominatim.openstreetmap.org/",
+  "tileUrl": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  "tileAttribution": "© <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors",
+  "leafletCssUrl": "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css",
+  "leafletJsUrl": "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+}

@@ -1,0 +1,145 @@
+import { buildEstimateRequest, InputError, parseCoordinates } from './inputs.js';
+
+const fieldIds = {
+  buildingType: 'building-type', usableRoofAreaSqFt: 'roof-area', roofTiltDeg: 'roof-tilt', roofAzimuthDeg: 'roof-azimuth',
+  shading: 'shading', panelOption: 'panel-option', ratedPowerWattsDc: 'panel-power', panelAreaSqFt: 'panel-area',
+  electricityPriceUsdPerKwh: 'electricity-price', installationCostUsd: 'installation-cost',
+};
+
+// Dependencies can be replaced with deterministic fixtures in tests.
+export function mountLocationInputs({ provider, mapFactory, config, root = document, onRequest = () => {} }) {
+  const $ = id => root.getElementById(id);
+  let selected = null;
+  let generation = 0;
+  let lookupPending = false;
+  let map;
+  let mapLoading = false;
+  function clearErrors() {
+    root.querySelectorAll('.field-error').forEach(element => { element.textContent = ''; });
+    root.querySelectorAll('[aria-invalid]').forEach(element => element.removeAttribute('aria-invalid'));
+  }
+  function invalidateRequest() {
+    $('request-status').textContent = 'Solar production and cost estimates will be available when those modules are connected.';
+    $('estimate-form').dispatchEvent(new CustomEvent('solar-map:request-invalidated', { bubbles: true }));
+  }
+  function clearSelection(message = 'Location changed. Find and select an address or verify your coordinates.') {
+    generation++;
+    selected = null;
+    $('search-results').replaceChildren();
+    $('selected-location').textContent = 'Your location will appear here.';
+    $('selected-coordinates').textContent = '';
+    $('location-status').textContent = message;
+    map?.setSelection(null);
+    invalidateRequest();
+  }
+  function showError(error) {
+    const field = error.field === 'location' ? null : (fieldIds[error.field] || error.field);
+    const message = error instanceof InputError || error.message ? error.message : 'Please check your inputs and retry.';
+    const element = field && $(field);
+    if (element) {
+      element.setAttribute('aria-invalid', 'true');
+      $(`${field}-error`).textContent = message;
+    } else $('location-error').textContent = message;
+  }
+  function choose(location) {
+    clearErrors();
+    selected = location;
+    $('search-results').replaceChildren();
+    $('selected-location').textContent = location.label;
+    $('selected-coordinates').textContent = `${location.latitudeDeg.toFixed(5)} degrees latitude, ${location.longitudeDeg.toFixed(5)} degrees longitude`;
+    $('location-status').textContent = 'U.S. location selected. Check the map marker before continuing.';
+    $('latitude').value = String(location.latitudeDeg);
+    $('longitude').value = String(location.longitudeDeg);
+    map?.setSelection(location);
+    invalidateRequest();
+  }
+  async function lookup(work, handle) {
+    if (lookupPending) return;
+    clearErrors();
+    clearSelection('Looking up your location…');
+    const version = generation;
+    lookupPending = true;
+    for (const id of ['search-button', 'coordinate-button', 'estimate-button']) $(id).disabled = true;
+    $('search-form').setAttribute('aria-busy', 'true');
+    try {
+      const result = await work();
+      if (version === generation) handle(result);
+    } catch (error) {
+      if (version === generation) { showError(error); $('location-status').textContent = 'Location is not selected. Correct the entry or retry.'; }
+    } finally {
+      lookupPending = false;
+      for (const id of ['search-button', 'coordinate-button', 'estimate-button']) $(id).disabled = false;
+      $('search-form').removeAttribute('aria-busy');
+    }
+  }
+  $('search-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const address = $('address').value.trim();
+    if (!address) { clearSelection(); showError(new InputError('invalid-input', 'Enter a U.S. address or place.', 'address')); $('address').focus(); return; }
+    lookup(() => provider.search(address), results => {
+      $('location-status').textContent = 'Choose a matching location below. Check that it is your intended place.';
+      for (const result of results) {
+        const item = root.createElement('li');
+        const button = root.createElement('button');
+        button.type = 'button';
+        button.textContent = result.label;
+        button.addEventListener('click', () => choose(result));
+        item.append(button);
+        $('search-results').append(item);
+      }
+      $('search-results').querySelector('button')?.focus();
+    });
+  });
+  function selectPoint(latitude, longitude) {
+    lookup(() => provider.reverse(latitude, longitude), choose);
+  }
+  $('coordinate-form').addEventListener('submit', event => {
+    event.preventDefault();
+    try {
+      const point = parseCoordinates($('latitude').value, $('longitude').value);
+      selectPoint(point.latitudeDeg, point.longitudeDeg);
+    } catch (error) { clearSelection(); clearErrors(); showError(error); $(error.field)?.focus(); }
+  });
+  for (const id of ['address', 'latitude', 'longitude']) $(id).addEventListener('input', () => { clearErrors(); clearSelection(); });
+  $('estimate-form').addEventListener('input', () => { clearErrors(); invalidateRequest(); });
+  $('estimate-form').addEventListener('change', invalidateRequest);
+  $('estimate-form').addEventListener('submit', event => {
+    event.preventDefault();
+    clearErrors();
+    invalidateRequest();
+    const raw = Object.fromEntries(Object.entries(fieldIds).map(([field, id]) => [field, $(id).value]));
+    const outcome = buildEstimateRequest(raw, selected);
+    if (!outcome.ok) {
+      outcome.errors.forEach(showError);
+      $('input-error-summary').textContent = 'Check the highlighted fields and location before continuing.';
+      const first = outcome.errors[0].field;
+      $(first === 'location' ? 'address' : fieldIds[first])?.focus();
+      return;
+    }
+    $('request-status').textContent = 'Inputs are ready. Solar production and cost estimates are not available yet because those modules are not connected.';
+    if (outcome.request.assumptions.some(item => item.code === 'south-facing-roof')) $('request-status').textContent += ' Unknown roof azimuth is assumed south-facing at 180 degrees clockwise from north.';
+    const request = structuredClone(outcome.request);
+    onRequest(structuredClone(request));
+    $('estimate-form').dispatchEvent(new CustomEvent('solar-map:request', { detail: request, bubbles: true }));
+  });
+  async function initializeMap() {
+    if (mapLoading) return;
+    mapLoading = true;
+    $('retry-map').hidden = true;
+    $('map-message').textContent = 'Loading the map…';
+    map?.destroy();
+    map = null;
+    const onError = () => {
+      $('map-message').textContent = 'The map is unavailable. Retry the map, search an address, or use coordinates; your inputs are preserved.';
+      $('retry-map').hidden = false;
+    };
+    try {
+      map = await mapFactory(config, { onPoint: selectPoint, onError, onReady: () => { $('map-message').textContent = 'Click the map to select a U.S. location, or use the address and coordinate fields.'; } });
+      if (selected) map.setSelection(selected);
+    } catch { onError(); }
+    finally { mapLoading = false; }
+  }
+  $('retry-map').addEventListener('click', initializeMap);
+  const ready = initializeMap();
+  return { ready };
+}

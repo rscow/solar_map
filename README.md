@@ -1,0 +1,54 @@
+# Solar Map
+
+Zach's location and input module for the rooftop solar screening app in `spec.md`.
+
+## Run locally
+
+Serve the repository over HTTP with a static file server. For example, with Python installed:
+
+```powershell
+python -m http.server 8000 --bind 127.0.0.1
+```
+
+Open [Solar Map on localhost, port 8000](http://127.0.0.1:8000). ES modules and provider requests require HTTP; opening `index.html` directly is not supported. No build step, Node installation, API key, or package installation is required. Internet access is needed for the map library, tiles, and address lookup. If Python is not on PATH, use the full path to your installed Python executable or another static server.
+
+## Current scope
+
+- Address search with explicit result confirmation, clickable map, and keyboard-accessible coordinate entry.
+- U.S. country checks, unit-labeled building/roof/panel inputs, and optional cost inputs.
+- Field-specific validation, a roof-capacity guard, retryable provider errors, and preserved inputs.
+- Validated requests for Russell's solar module and Dallin's cost/results module. The request and error contracts are documented in `spec.md`.
+
+The Prepare estimate button reports that inputs are ready; generation and cost results require the other team modules. It never supplies mock production as a live estimate. Map or search failure never substitutes a location.
+
+## Integrate
+
+```javascript
+document.getElementById('estimate-form').addEventListener('solar-map:request', event => {
+  const request = event.detail; // Coordinates and unit-specific inputs; no address.
+  // Send to the solar module, then the cost module when available.
+});
+document.getElementById('estimate-form').addEventListener('solar-map:request-invalidated', () => {
+  // Clear downstream results so changed inputs cannot leave stale estimates visible.
+});
+```
+
+`src/inputs.js` contains pure validation and centralized input defaults. `src/location.js` adapts the geocoder. `src/map.js` adapts Leaflet. `src/app.js` connects the form and dependencies; `src/main.js` supplies live providers. Tests inject deterministic providers at the same boundary.
+
+## Provider limits and privacy
+
+Provider endpoints can be changed in `config.json` without changing application code. The configured services are [Leaflet](https://leafletjs.com/), OpenStreetMap tiles, and Nominatim. Review the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/) and [tile policy](https://operations.osmfoundation.org/policies/tiles/) before use. This local prototype makes only manual lookups, serializes requests with at least 1.1 seconds between starts, caches responses in page memory, and shows attribution. It does not prefetch tiles or implement autocomplete. Limits apply across all users of an application: use a proxy with application-wide rate limiting and caching or a suitable hosted provider before shared deployment. Avoid sending confidential addresses to public services.
+
+Searches transmit addresses, and map/coordinate selections transmit coordinates, to the provider. Neither is persisted in browser storage or sent to the estimate module. Reverse lookup returns a nearby mapped address; its country code is a screening check, not an exact parcel/border determination. Confirm the selected map marker.
+
+## Validation
+
+Open [the deterministic validation runner on localhost, port 8000](http://127.0.0.1:8000/tests/validation.html). It exercises the Orem and Omaha inputs from the spec, defaults, boundaries, invalid entries, request privacy, address/coordinate selection, stale responses, repeatability, and provider failure/retry. It never contacts live map or geocoding services.
+
+With Python and Chrome or Edge installed, the same suite can run automatically:
+
+```powershell
+python tools/validate.py
+```
+
+The script starts a temporary loopback server and launches a browser in headless mode. The spec's full solar-production, layout/count, orientation recommendation, cost, and live-provider comparisons remain pending their respective modules. A manual live smoke check should search Orem, Utah and Omaha, Nebraska, confirm each marker, select a U.S. map point, and retry with internet access disabled. Do not treat fixture results as live-provider validation.

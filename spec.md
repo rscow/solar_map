@@ -296,6 +296,40 @@ All primary inputs are labeled with units. Unknown building values use documente
 
 # Team Workflow
 
+## Initial Location and Input Implementation
+
+Zach approved the initial stack and request contract on December 5, 2026. The app uses plain HTML, CSS, and JavaScript modules, Leaflet (version 1.9.4), OpenStreetMap tiles, and Nominatim for manual address searches and reverse lookup. Provider URLs are configured in `config.json`. This is a local, single-user student prototype; public deployment requires a provider plan or a proxy enforcing application-wide usage limits. Public Nominatim requests are serialized, spaced by at least 1.1 seconds, and cached only in page memory; address autocomplete and persistent address history are not implemented. Searches and map selections send the entered address or coordinates to the configured provider. Attribution is displayed on the map.
+
+Only Zach's module is implemented at this stage. Preparing an estimate validates inputs and emits a request; it does not return solar generation, panel counts, recommendations, or financial results. The interface explains that solar and cost modules are not connected. Full production/cost validation remains pending those modules.
+
+### Request contract
+
+`buildEstimateRequest(rawInputs, confirmedLocation)` in `src/inputs.js` returns either `{ ok: true, request }` or `{ ok: false, errors }`. Each error contains `code`, `field`, and `message`. Codes currently include `invalid-input`, `location-required`, `unsupported-location`, and `roof-under-capacity`; the location provider also uses `address-not-found` and `address-lookup-failed`. Map-provider failures are displayed separately and preserve inputs.
+
+The `request` contains these fields:
+
+| Field | Type and meaning |
+| --- | --- |
+| `location.latitudeDeg`, `location.longitudeDeg` | Finite WGS84 coordinates in degrees; longitude spans -180 degrees to 180 degrees, latitude spans -90 degrees to 90 degrees. |
+| `location.countryCode` | `US`, checked against the location provider's country code. Reverse lookup retains the selected coordinates rather than snapping them to a nearby address. |
+| `building.type` | `residential`, `commercial`, `warehouse`, or `other`. |
+| `building.usableRoofAreaSqFt` | Positive usable area in square feet, before the specified 10 percent reserve. |
+| `building.roofTiltDeg` | Entered roof tilt from 0 degrees to 90 degrees. |
+| `building.roofAzimuthDeg` | Roof azimuth from 0 degrees to 360 degrees clockwise from north; blank assumes 180 degrees, recorded in assumptions. Both north endpoints are accepted. |
+| `building.shading` | `none`, `light`, `medium`, or `heavy`; no shading loss factor is invented here. |
+| `panel.option` | `typical` or `custom`, a descriptive selection. Numerical overrides apply to either option. |
+| `panel.ratedPowerWattsDc` | Positive rating in watts DC; blank uses 400 watts DC. |
+| `panel.areaSqFt` | Positive panel area in square feet; blank uses the unrounded conversion of 65.4 inches × 39.4 inches to square feet (approximately 17.894 square feet). |
+| `costs.electricityPriceUsdPerKwh` | Optional nonnegative price in U.S. dollars per kWh. Omitted when blank; zero is retained. |
+| `costs.installationCostUsd` | Optional nonnegative installation cost in U.S. dollars. Omitted when blank; zero is retained. |
+| `assumptions` | Array of `{ code, message }` entries disclosing applied input defaults. |
+
+Defaults and the roof reserve are centralized in `DEFAULTS` in `src/inputs.js`, following this spec. Building type, roof area, tilt, and shading must be entered because no typical values for them are defined. A roof unable to hold even one panel after the reserve is rejected by an input capacity guard; panel count and system-size calculations remain the solar module's responsibility.
+
+The form emits the bubbling `solar-map:request` event with `event.detail` set to the validated request. It also emits `solar-map:request-invalidated` whenever inputs or location change or a new submission begins, allowing downstream results to be cleared. Integrators can instead inject an `onRequest(request)` callback into `mountLocationInputs`. No address, provider label, or address history is included in the request. Returned assumptions must accompany downstream results.
+
+Nominatim reverse lookup identifies a nearby mapped object, rather than performing an exact boundary or parcel test. Country checks are suitable for this screening prototype and cannot certify a boundary location. Exact country polygons can replace this provider check if the team later needs stricter border behavior.
+
 ## Team Ownership
 
 - **Location and inputs:** Own map/address selection, coordinate resolution, roof and building inputs, and input validation. Zach will work on this section.

@@ -1,0 +1,58 @@
+import { InputError, parseCoordinates, validateLocation } from './inputs.js';
+
+function normalizePlace(place, coordinates) {
+  if (!place || typeof place !== 'object' || !place.address) {
+    throw new InputError('address-lookup-failed', 'Address lookup returned incomplete data. Please retry.');
+  }
+  const countryCode = String(place.address.country_code ?? '').toUpperCase();
+  const location = validateLocation({ ...parseCoordinates(place.lat, place.lon), countryCode });
+  // Reverse lookup labels the point; retain the exact user-selected coordinates.
+  return { ...location, ...coordinates, label: String(place.display_name || 'Selected U.S. map point') };
+}
+
+export function createLocationProvider(config, { fetchImpl = fetch, minIntervalMs = 1100, timeoutMs = 7000, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), now = () => performance.now() } = {}) {
+  const cache = new Map(); // Memory only. Nothing is saved across reloads.
+  let tail = Promise.resolve();
+  let nextStart = 0;
+  function get(endpoint, parameters) {
+    const url = new URL(endpoint, config.geocoderBaseUrl);
+    url.search = new URLSearchParams({ format: 'jsonv2', addressdetails: '1', 'accept-language': 'en', ...parameters });
+    const key = url.href;
+    if (cache.has(key)) return Promise.resolve(structuredClone(cache.get(key)));
+    const task = tail.then(async () => {
+      if (cache.has(key)) return structuredClone(cache.get(key));
+      await wait(Math.max(0, nextStart - now()));
+      nextStart = now() + minIntervalMs;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const response = await fetchImpl(key, { signal: controller.signal, credentials: 'omit', referrerPolicy: 'strict-origin-when-cross-origin' });
+        if (!response.ok) throw new Error('Provider unavailable');
+        const body = await response.json();
+        if (body?.error) throw new InputError('address-not-found', 'No location data was found here. Choose another U.S. point or search an address.');
+        cache.set(key, body);
+        return structuredClone(body);
+      } catch (error) {
+        if (error instanceof InputError) throw error;
+        throw new InputError('address-lookup-failed', 'Address lookup is unavailable. Check your connection and retry; your roof inputs are preserved.');
+      } finally { clearTimeout(timer); }
+    });
+    tail = task.catch(() => {});
+    return task;
+  }
+  return {
+    async search(address) {
+      const query = address.trim();
+      if (!query) throw new InputError('invalid-input', 'Enter a U.S. address or place.', 'address');
+      const places = await get('search', { q: query, countrycodes: 'us', limit: '5' });
+      if (!Array.isArray(places)) throw new InputError('address-lookup-failed', 'Address lookup returned unexpected data. Please retry.');
+      if (!places.length) throw new InputError('address-not-found', 'No U.S. address was found. Check the address or choose a point on the map.', 'address');
+      return places.map(place => normalizePlace(place));
+    },
+    async reverse(latitude, longitude) {
+      const coordinates = parseCoordinates(latitude, longitude);
+      const place = await get('reverse', { lat: String(coordinates.latitudeDeg), lon: String(coordinates.longitudeDeg), zoom: '18' });
+      return normalizePlace(place, coordinates);
+    },
+  };
+}

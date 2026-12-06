@@ -1,0 +1,275 @@
+import { buildEstimateRequest, DEFAULTS, InputError, parseCoordinates } from '../src/inputs.js';
+import { createLocationProvider } from '../src/location.js';
+import { mountLocationInputs } from '../src/app.js';
+
+let passed = 0;
+let failed = 0;
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+function assert(condition, message = 'Assertion failed') { if (!condition) throw new Error(message); }
+function equal(actual, expected) { assert(JSON.stringify(actual) === JSON.stringify(expected), `Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`); }
+async function rejects(fn, code) { try { await fn(); } catch (error) { equal(error.code, code); return; } throw new Error(`Expected rejection: ${code}`); }
+async function test(name, fn) {
+  const item = document.createElement('li');
+  try { await fn(); item.className = 'pass'; item.textContent = `PASS: ${name}`; passed++; }
+  catch (error) { item.className = 'fail'; item.textContent = `FAIL: ${name}: ${error.stack || error.message}`; failed++; }
+  document.getElementById('results').append(item);
+}
+
+const orem = { latitudeDeg: 40.2969, longitudeDeg: -111.6946, countryCode: 'US', label: 'Orem, Utah, United States' };
+const omaha = { latitudeDeg: 41.2565, longitudeDeg: -95.9345, countryCode: 'US', label: 'Omaha, Nebraska, United States' };
+const base = { buildingType: 'residential', usableRoofAreaSqFt: '700', roofTiltDeg: '40', roofAzimuthDeg: '90', shading: 'light', panelOption: 'typical', ratedPowerWattsDc: '400', panelAreaSqFt: '', electricityPriceUsdPerKwh: '0.15', installationCostUsd: '' };
+const warehouse = { ...base, buildingType: 'warehouse', usableRoofAreaSqFt: '3000', roofTiltDeg: '2.5', roofAzimuthDeg: '180' };
+const providerPlace = location => ({ lat: String(location.latitudeDeg), lon: String(location.longitudeDeg), address: { country_code: location.countryCode.toLowerCase() }, display_name: location.label });
+
+for (const [name, raw, location] of [['VC-1 Orem', base, orem], ['VC-2 Omaha', warehouse, omaha]]) {
+  await test(`${name}: normalized inputs, privacy, units and repeatability`, () => {
+    const result = buildEstimateRequest(raw, location);
+    assert(result.ok);
+    equal(result, buildEstimateRequest(raw, location));
+    equal(result.request.location, { latitudeDeg: location.latitudeDeg, longitudeDeg: location.longitudeDeg, countryCode: 'US' });
+    equal(result.request.building, { type: raw.buildingType, usableRoofAreaSqFt: Number(raw.usableRoofAreaSqFt), roofTiltDeg: Number(raw.roofTiltDeg), roofAzimuthDeg: Number(raw.roofAzimuthDeg), shading: 'light' });
+    equal(result.request.panel.ratedPowerWattsDc, 400);
+    equal(result.request.panel.areaSqFt, 65.4 * 39.4 / 144);
+    equal(result.request.costs, { electricityPriceUsdPerKwh: 0.15 });
+    equal(Object.keys(result.request), ['location', 'building', 'panel', 'costs', 'assumptions']);
+    assert(!JSON.stringify(result.request).includes(location.label), 'Address label leaked into request');
+  });
+}
+
+const invalidCases = [
+  ['negative usable area', 'usableRoofAreaSqFt', '-1'], ['nonnumeric roof area', 'usableRoofAreaSqFt', 'abc'],
+  ['under-capacity roof', 'usableRoofAreaSqFt', '10'], ['missing roof area', 'usableRoofAreaSqFt', ''],
+  ['negative tilt', 'roofTiltDeg', '-1'], ['tilt above limit', 'roofTiltDeg', '91'], ['missing tilt', 'roofTiltDeg', ''],
+  ['zero-watt panel', 'ratedPowerWattsDc', '0'], ['negative panel rating', 'ratedPowerWattsDc', '-400'],
+  ['negative azimuth', 'roofAzimuthDeg', '-1'], ['azimuth above limit', 'roofAzimuthDeg', '361'],
+  ['negative electricity price', 'electricityPriceUsdPerKwh', '-0.15'], ['negative installation cost', 'installationCostUsd', '-1'],
+  ['zero panel area', 'panelAreaSqFt', '0'], ['invalid shading', 'shading', 'partial'], ['invalid building', 'buildingType', 'unknown'],
+  ['invalid panel option', 'panelOption', 'unknown'], ['infinite roof area', 'usableRoofAreaSqFt', 'Infinity'],
+  ['partial number', 'roofTiltDeg', '40abc'], ['hexadecimal', 'roofTiltDeg', '0x20'],
+];
+for (const [name, field, value] of invalidCases) await test(`Reject ${name} without a request`, () => {
+  const raw = { ...base, [field]: value };
+  const before = JSON.stringify(raw);
+  const result = buildEstimateRequest(raw, orem);
+  assert(!result.ok && result.errors.some(error => error.field === field));
+  assert(!('request' in result));
+  equal(JSON.stringify(raw), before);
+});
+await test('Missing and outside-U.S. locations cannot produce requests', () => {
+  for (const location of [null, { ...orem, countryCode: 'CA' }, { ...orem, latitudeDeg: NaN }]) assert(!buildEstimateRequest(base, location).ok);
+});
+await test('Defaults disclosed, optional costs omitted, explicit zero costs retained', () => {
+  const defaults = buildEstimateRequest({ ...base, roofAzimuthDeg: '', ratedPowerWattsDc: '', electricityPriceUsdPerKwh: '' }, orem);
+  assert(defaults.ok);
+  equal(defaults.request.building.roofAzimuthDeg, 180);
+  equal(defaults.request.assumptions.map(item => item.code), ['south-facing-roof', 'typical-panel-power', 'typical-panel-area']);
+  equal(defaults.request.costs, {});
+  equal(buildEstimateRequest({ ...base, electricityPriceUsdPerKwh: '0', installationCostUsd: '0' }, orem).request.costs, { electricityPriceUsdPerKwh: 0, installationCostUsd: 0 });
+});
+await test('Boundary tilt and azimuth accepted; custom panel overrides preserved', () => {
+  for (const roofTiltDeg of ['0', '90']) for (const roofAzimuthDeg of ['0', '360']) assert(buildEstimateRequest({ ...base, roofTiltDeg, roofAzimuthDeg }, orem).ok);
+  const request = buildEstimateRequest({ ...base, panelOption: 'custom', ratedPowerWattsDc: '450', panelAreaSqFt: '20' }, orem).request;
+  equal(request.panel, { option: 'custom', ratedPowerWattsDc: 450, areaSqFt: 20 });
+});
+await test('Capacity guard follows reserve and selected panel area at the boundary', () => {
+  assert(!buildEstimateRequest({ ...base, usableRoofAreaSqFt: '19.99', panelAreaSqFt: '18' }, orem).ok);
+  assert(buildEstimateRequest({ ...base, usableRoofAreaSqFt: '20', panelAreaSqFt: '18' }, orem).ok);
+  assert(!buildEstimateRequest({ ...base, usableRoofAreaSqFt: '20', panelAreaSqFt: '18.01' }, orem).ok);
+  for (const area of ['21', '700', '3000']) assert(buildEstimateRequest({ ...base, usableRoofAreaSqFt: area, panelAreaSqFt: '18' }, orem).ok);
+  equal(DEFAULTS.roofAreaReserveFraction, 0.10);
+});
+await test('Coordinates reject invalid latitude/longitude and preserve degree boundaries', async () => {
+  for (const [lat, lon] of [['', '0'], ['91', '0'], ['-91', '0'], ['0', '181'], ['0', '-181'], ['north', 'west']]) {
+    await rejects(() => parseCoordinates(lat, lon), 'invalid-input');
+  }
+  equal(parseCoordinates('-90', '180'), { latitudeDeg: -90, longitudeDeg: 180 });
+});
+
+const config = { geocoderBaseUrl: 'https://fixture.invalid/' };
+await test('Geocoder restricts searches to U.S., caches repeats and serializes rate limits', async () => {
+  let clock = 0;
+  const starts = [];
+  const urls = [];
+  const provider = createLocationProvider(config, { now: () => clock, wait: async ms => { clock += ms; }, fetchImpl: async url => { starts.push(clock); urls.push(new URL(url)); return { ok: true, json: async () => [providerPlace(orem)] }; } });
+  const [first, second] = await Promise.all([provider.search('Orem, Utah'), provider.search('Orem, Utah')]);
+  equal(first, second);
+  equal(urls.length, 1);
+  await provider.search('Omaha, Nebraska');
+  equal(urls.length, 2);
+  assert(starts[1] - starts[0] >= 1100);
+  equal(urls[0].searchParams.get('countrycodes'), 'us');
+  equal(urls[0].searchParams.get('addressdetails'), '1');
+});
+await test('Reverse lookup checks country while retaining exact map coordinates', async () => {
+  const provider = createLocationProvider(config, { minIntervalMs: 0, fetchImpl: async () => ({ ok: true, json: async () => providerPlace(orem) }) });
+  const point = await provider.reverse(40.3, -111.7);
+  equal(point.latitudeDeg, 40.3);
+  equal(point.longitudeDeg, -111.7);
+  const foreign = createLocationProvider(config, { minIntervalMs: 0, fetchImpl: async () => ({ ok: true, json: async () => providerPlace({ ...orem, countryCode: 'CA' }) }) });
+  await rejects(() => foreign.reverse(49.2, -123), 'unsupported-location');
+});
+await test('Lookup empty, malformed, HTTP, network and timeout failures have explicit errors', async () => {
+  for (const [body, code] of [[[], 'address-not-found'], [{}, 'address-lookup-failed'], [[{}], 'address-lookup-failed'], [{ error: 'Unable to geocode' }, 'address-not-found']]) {
+    const provider = createLocationProvider(config, { minIntervalMs: 0, fetchImpl: async () => ({ ok: true, json: async () => body }) });
+    await rejects(() => provider.search('Somewhere'), code);
+  }
+  for (const fetchImpl of [async () => ({ ok: false }), async () => { throw new Error('Offline'); }, (_url, options) => new Promise((_resolve, reject) => options.signal.addEventListener('abort', () => reject(new Error('Timeout'))))]) {
+    const provider = createLocationProvider(config, { minIntervalMs: 0, timeoutMs: 5, fetchImpl });
+    await rejects(() => provider.search('Orem'), 'address-lookup-failed');
+  }
+});
+
+const html = (await (await fetch('../index.html')).text()).replace('<script type="module" src="src/main.js"></script>', '').replace('<head>', '<head><base href="/">');
+const ids = { buildingType: 'building-type', usableRoofAreaSqFt: 'roof-area', roofTiltDeg: 'roof-tilt', roofAzimuthDeg: 'roof-azimuth', shading: 'shading', panelOption: 'panel-option', ratedPowerWattsDc: 'panel-power', panelAreaSqFt: 'panel-area', electricityPriceUsdPerKwh: 'electricity-price', installationCostUsd: 'installation-cost' };
+async function fixture(overrides = {}) {
+  const frame = document.createElement('iframe');
+  frame.title = 'Input module under test';
+  const loaded = new Promise(resolve => { frame.onload = resolve; });
+  frame.srcdoc = html;
+  document.getElementById('fixture').replaceChildren(frame);
+  await loaded;
+  const root = frame.contentDocument;
+  let handlers;
+  const requests = [];
+  const provider = { search: async () => [orem], reverse: async () => orem, ...overrides.provider };
+  const mapFactory = overrides.mapFactory || (async (_config, callbacks) => { handlers = callbacks; callbacks.onReady(); return { setSelection() {}, destroy() {} }; });
+  const app = mountLocationInputs({ provider, mapFactory, config, root, onRequest: request => requests.push(request) });
+  await app.ready;
+  const $ = id => root.getElementById(id);
+  const submit = id => $(id).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  const input = (id, value) => { $(id).value = value; $(id).dispatchEvent(new Event('input', { bubbles: true })); };
+  const fill = (raw = base) => { for (const [field, id] of Object.entries(ids)) $(id).value = raw[field]; };
+  const search = async () => { input('address', 'Orem, Utah'); submit('search-form'); await tick(); };
+  const choose = async () => { await search(); $('search-results').querySelector('button').click(); };
+  return { root, $, submit, input, fill, search, choose, requests, handlers };
+}
+
+for (const [name, raw, location] of [['VC-1 Orem', base, orem], ['VC-2 Omaha', warehouse, omaha]]) await test(`${name}: complete form handoff and repeated submission`, async () => {
+  const f = await fixture({ provider: { search: async () => [location] } });
+  f.fill(raw);
+  await f.search();
+  f.submit('estimate-form');
+  equal(f.requests.length, 0); // Must confirm a match first.
+  f.$('search-results').querySelector('button').click();
+  let eventRequest;
+  f.$('estimate-form').addEventListener('solar-map:request', event => { eventRequest = event.detail; });
+  f.submit('estimate-form');
+  equal(f.requests.length, 1);
+  equal(eventRequest, f.requests[0]);
+  f.submit('estimate-form');
+  equal(f.requests[0], f.requests[1]);
+  equal(f.$('roof-tilt').value, raw.roofTiltDeg);
+  equal(f.$('roof-azimuth').value, raw.roofAzimuthDeg);
+  assert(f.$('request-status').textContent.includes('not connected'));
+});
+await test('Every invalid spec input blocks form handoff, identifies the field and preserves entries', async () => {
+  const f = await fixture();
+  await f.choose();
+  for (const [, field, value] of invalidCases) {
+    f.fill({ ...base, [field]: value });
+    f.submit('estimate-form');
+    equal(f.requests.length, 0);
+    assert(f.$(ids[field]).getAttribute('aria-invalid') === 'true', `Missing field error: ${field}`);
+    assert(f.$(`${ids[field]}-error`).textContent);
+    if (!['buildingType', 'shading', 'panelOption'].includes(field)) equal(f.$(ids[field]).value, value);
+    if (field !== 'roofTiltDeg') equal(f.$('roof-tilt').value, base.roofTiltDeg);
+  }
+});
+await test('Blank address and edited location invalidate handoff and pending lookup responses', async () => {
+  let resolveSearch;
+  const f = await fixture({ provider: { search: () => new Promise(resolve => { resolveSearch = resolve; }) } });
+  f.fill();
+  f.submit('search-form');
+  assert(f.$('address-error').textContent);
+  equal(f.root.activeElement.id, 'address');
+  f.input('address', 'Orem');
+  f.submit('search-form');
+  assert(f.$('search-button').disabled);
+  f.input('address', 'Omaha');
+  resolveSearch([orem]);
+  await tick();
+  assert(!f.$('search-button').disabled);
+  equal(f.$('search-results').children.length, 0);
+  f.submit('estimate-form');
+  equal(f.requests.length, 0);
+});
+await test('Lookup outage preserves inputs, removes old confirmation, and supports retry', async () => {
+  let offline = false;
+  const f = await fixture({ provider: { search: async () => { if (offline) throw new InputError('address-lookup-failed', 'Address lookup unavailable.'); return [orem]; } } });
+  f.fill();
+  await f.choose();
+  offline = true;
+  await f.search();
+  assert(f.$('location-error').textContent.includes('lookup unavailable'));
+  f.submit('estimate-form');
+  equal(f.requests.length, 0);
+  equal(f.$('roof-area').value, '700');
+  equal(f.$('roof-tilt').value, '40');
+  offline = false;
+  await f.choose();
+  f.submit('estimate-form');
+  equal(f.requests.length, 1);
+});
+await test('Coordinate errors, outside-U.S. map point, and successful keyboard selection', async () => {
+  let foreign = true;
+  const f = await fixture({ provider: { reverse: async (latitudeDeg, longitudeDeg) => { if (foreign) throw new InputError('unsupported-location', 'Choose a U.S. point.'); return { ...orem, latitudeDeg, longitudeDeg }; } } });
+  f.fill();
+  f.$('latitude').value = '91'; f.$('longitude').value = '-111';
+  f.submit('coordinate-form');
+  assert(f.$('latitude-error').textContent);
+  f.handlers.onPoint(49.2, -123);
+  await tick();
+  assert(f.$('location-error').textContent.includes('U.S.'));
+  f.submit('estimate-form'); equal(f.requests.length, 0);
+  foreign = false;
+  f.$('latitude').value = '40.3'; f.$('longitude').value = '-111.7';
+  f.submit('coordinate-form'); await tick();
+  f.submit('estimate-form');
+  equal(f.requests[0].location.latitudeDeg, 40.3);
+  equal(f.requests[0].location.longitudeDeg, -111.7);
+});
+await test('Map load and tile failure show retry and preserve roof fields', async () => {
+  let attempts = 0;
+  let tileCallbacks;
+  const f = await fixture({ mapFactory: async (_config, callbacks) => { attempts++; if (attempts === 1) throw new Error('CDN offline'); tileCallbacks = callbacks; callbacks.onReady(); return { setSelection() {}, destroy() {} }; } });
+  f.fill();
+  assert(!f.$('retry-map').hidden);
+  assert(f.$('map-message').textContent.includes('unavailable'));
+  f.$('retry-map').click(); await tick();
+  equal(attempts, 2);
+  tileCallbacks.onError();
+  assert(!f.$('retry-map').hidden);
+  equal(f.$('roof-area').value, '700');
+  await f.choose();
+  f.submit('estimate-form');
+  equal(f.requests.length, 1); // Address path remains usable.
+});
+await test('Untrusted provider labels render as text and form edits emit invalidation', async () => {
+  const f = await fixture({ provider: { search: async () => [{ ...orem, label: '<img src=x onerror=alert(1)>' }] } });
+  f.fill();
+  await f.choose();
+  assert(!f.$('selected-location').querySelector('img'));
+  assert(f.$('selected-location').textContent.includes('<img'));
+  let invalidated = false;
+  f.$('estimate-form').addEventListener('solar-map:request-invalidated', () => { invalidated = true; });
+  f.input('roof-area', '800');
+  assert(invalidated);
+  f.submit('estimate-form');
+  assert(!JSON.stringify(f.requests).includes('<img'));
+});
+await test('Mobile and desktop layouts keep the form within the viewport', async () => {
+  const f = await fixture();
+  for (const width of [390, 1440]) {
+    f.root.defaultView.frameElement.style.width = `${width}px`;
+    await tick();
+    const viewport = f.root.documentElement.clientWidth;
+    assert(f.root.documentElement.scrollWidth <= viewport, `Page overflows at ${width} CSS pixels`);
+    for (const id of ['address', ...Object.values(ids)]) {
+      const bounds = f.$(id).getBoundingClientRect();
+      assert(bounds.left >= 0 && bounds.right <= viewport, `Control ${id} overflows at ${width} CSS pixels`);
+    }
+  }
+});
+
+document.getElementById('summary').textContent = `${passed} tests passed; ${failed} tests failed. Live provider and downstream estimate checks remain pending.`;
+document.body.dataset.status = failed ? 'fail' : 'pass';

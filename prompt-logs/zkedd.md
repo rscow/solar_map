@@ -51,3 +51,28 @@
 
 **Summary of response:** Added the previously reported panel, system, orientation, production, cost, and savings outputs under the “What should happen” subsections for both validation cases. Updated the Omaha azimuth description to state that 180 degrees clockwise from north is south-facing.
 **Files changed:** spec.md, prompt-logs/zkedd.md
+
+## 2026-12-05 20:30 (local time)
+**Prompt:**
+> read through AGENTS.md and follow its directions
+>
+> Pull the latest changes from GitHub and summarize what my teammates changed since my last session.
+
+**Summary of response:** Read AGENTS.md and spec.md, pulled and fast-forwarded main to origin/main, and summarized the three incoming commits. No application code changed, so the spec validation cases were not rerun.
+**Files changed:** prompt-logs/zkedd.md
+
+## 2026-12-05 20:51 (local time)
+**Prompt:**
+> Begin building the web app described in spec.md. Only build the section that Zach will work on. Ask about any major uncertainties or concerns that you find. 
+
+**Summary of response:** Implemented Zach's location and input module after confirming the stack and request contract: manual address search, map and coordinate selection, unit-labeled roof/panel/cost inputs, structured validation, input preservation, provider retries, and a validated handoff without addresses. Documented the approved contract and local prototype limits; all 39 deterministic browser tests passed, live Orem and Omaha searches resolved to U.S. locations, and the real Leaflet library initialized with fixture tiles. Solar generation, panel sizing, orientation recommendations, and cost/results modules remain assigned to teammates and are not implemented here.
+**Files changed:** .gitignore, README.md, config.json, index.html, styles.css, src/inputs.js, src/location.js, src/map.js, src/app.js, src/main.js, tests/validation.html, tests/validation.js, tools/validate.py, spec.md, prompt-logs/zkedd.md
+
+## 2026-12-05 20:51 (local time)
+**Prompt:**
+> <send_user_message_question_reply>
+> [{"questionItemId":"[\"request_user_input_async\",\"call_4e5ee8f52d494bafae6dcc2b8e5f08ed\",0]","question":"AGENTS.md requires team agreement before choosing a framework or provider. May I use plain HTML/CSS/JavaScript with Leaflet maps, OpenStreetMap tiles, and Nominatim address lookup for this initial student app? Public map/search services require internet access and have usage limits.","answer":"Yes, use that stack for the student prototype"},{"questionItemId":"[\"request_user_input_async\",\"call_4e5ee8f52d494bafae6dcc2b8e5f08ed\",1]","question":"May I define Zach’s handoff as a validated request containing coordinates, building/roof inputs, panel specifications, and optional cost inputs, with units in field names and no street address? The Estimate button would prepare that request and clearly say that the solar and cost modules are not connected yet.","answer":"Yes, implement and document this request contract"}]
+> </send_user_message_question_reply>
+
+**Summary of response:** Used the approved plain HTML/CSS/JavaScript, Leaflet, OpenStreetMap, and Nominatim stack and documented the approved request contract in spec.md. Built and validated only Zach's module and recorded provider usage limits for the local student prototype.
+**Files changed:** .gitignore, README.md, config.json, index.html, styles.css, src/inputs.js, src/location.js, src/map.js, src/app.js, src/main.js, tests/validation.html, tests/validation.js, tools/validate.py, spec.md, prompt-logs/zkedd.md
