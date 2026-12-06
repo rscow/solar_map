@@ -122,6 +122,14 @@
 **Summary of response:** Confirmed the multi-year P10/P90 approach and the PVWatts default-loss treatment, with qualitative shading categories disclosed but not separately applied.
 **Files changed:** spec.md, prompt-logs/rscow.md
 
+## 2026-12-06 15:57 (local time)
+**Prompt:**
+> deployment_approach=allow_serverless_proxy
+> details=
+
+**Summary of response:** Confirmed that the MVP may use a minimal serverless proxy to keep the PVWatts API key out of browser code and the repository.
+**Files changed:** spec.md, prompt-logs/rscow.md
+
 ## 2026-12-06 15:56 (local time)
 **Prompt:**
 > provider_access=server_proxy
