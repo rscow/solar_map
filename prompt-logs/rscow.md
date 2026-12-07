@@ -237,3 +237,10 @@
 
 **Summary of response:** Explained that the route was reached but did not find the server-side `PVWATTS_API_KEY`; provided local and deployed Vercel environment-variable fixes, including restarting or redeploying before retrying.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-06 17:05 (local time)
+**Prompt:**
+> still got the same error. the key is in both vercel and .env.local
+
+**Summary of response:** Explained that the route process may not be receiving the key despite its presence in project settings and `.env.local`; asked whether the error came from local Vercel development or a deployed Vercel URL to identify the correct environment source.
+**Files changed:** prompt-logs/rscow.md
