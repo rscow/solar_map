@@ -230,3 +230,10 @@
 
 **Summary of response:** Explained how to configure the server-only PVWatts key locally, run the Vercel function, send a direct test request, and verify the returned TMY estimate and provenance without exposing the key.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-06 17:00 (local time)
+**Prompt:**
+> {"error":"service_not_configured","message":"PVWatts is not configured on the server."}%
+
+**Summary of response:** Explained that the route was reached but did not find the server-side `PVWATTS_API_KEY`; provided local and deployed Vercel environment-variable fixes, including restarting or redeploying before retrying.
+**Files changed:** prompt-logs/rscow.md
