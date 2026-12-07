@@ -286,3 +286,10 @@
 
 **Summary of response:** Compared the implemented TMY point estimate and tilt search against the solar requirements in `spec.md`. Identified azimuth optimization, roof-configuration suitability, live multi-scenario validation, and production rate limiting as remaining work; cost and savings belong to the separate cost/results owner.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-06 17:31 (local time)
+**Prompt:**
+> let's implement the features still outstanding against spec.md
+
+**Summary of response:** Reviewed the remaining specification items and requested decisions on including the teammate-owned cost module, the azimuth search grid, how to assess physical roof suitability, and the backing service and limit for production rate limiting before making those changes.
+**Files changed:** prompt-logs/rscow.md
