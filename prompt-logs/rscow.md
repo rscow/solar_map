@@ -265,3 +265,10 @@
 
 **Summary of response:** Reviewed the solar-stage scope and identified panel-orientation recommendations as the next solar-owned stage. Asked the user to confirm the implementation scope because the spec does not define the PVWatts candidate search grid.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-06 17:20 (local time)
+**Prompt:**
+> tilt-only
+
+**Summary of response:** Recorded tilt-only orientation search as the selected first milestone. Asked for approval of a bounded candidate grid and a fixed south-facing azimuth before implementing the additional PVWatts simulations.
+**Files changed:** prompt-logs/rscow.md
