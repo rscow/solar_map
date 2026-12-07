@@ -29,11 +29,17 @@ try {
     list.append(row);
   }
 
-  function renderSolarResult(solarEstimate) {
+  function renderSolarResult(solarEstimate, request) {
     const list = document.createElement('dl');
     list.className = 'solar-results';
     addResultRow(list, 'Panel count', `${solarEstimate.panelCount} panels`);
     addResultRow(list, 'System size', `${solarEstimate.systemCapacityKwDc.toFixed(1)} kW DC`);
+    addResultRow(list, 'Entered roof tilt', `${request.building.roofTiltDeg} degrees`);
+    addResultRow(
+      list,
+      'Roof azimuth used for production',
+      `${request.building.roofAzimuthDeg} degrees clockwise from north`,
+    );
     addResultRow(
       list,
       'Recommended panel tilt',
@@ -41,8 +47,8 @@ try {
     );
     addResultRow(
       list,
-      'Azimuth used for tilt search',
-      `${solarEstimate.tiltOptimization.azimuthDeg} degrees clockwise from north`,
+      'Recommended panel azimuth',
+      `${solarEstimate.azimuthOptimization.recommendedAzimuthDeg} degrees clockwise from north`,
     );
     addResultRow(
       list,
@@ -54,17 +60,27 @@ try {
 
     const note = document.createElement('p');
     note.className = 'hint solar-result-note';
-    note.textContent = 'The production estimate uses the entered roof orientation. The tilt recommendation compares candidates at a south-facing azimuth; mounting hardware may be needed to achieve it. Azimuth optimization and cost estimates are not included yet.';
-    const comparison = document.createElement('details');
-    const comparisonSummary = document.createElement('summary');
-    comparisonSummary.textContent = 'Tilt comparison (annual AC production)';
-    const candidates = document.createElement('ul');
+    note.textContent = 'Annual production uses the entered roof orientation. Tilt candidates are compared facing south; azimuth candidates are then compared at the recommended tilt. Physical roof, structural, and mounting suitability are not assessed; ask a qualified installer to verify the recommended configuration.';
+    const tiltComparison = document.createElement('details');
+    const tiltSummary = document.createElement('summary');
+    tiltSummary.textContent = 'Tilt comparison (annual AC production)';
+    const tiltCandidates = document.createElement('ul');
     for (const candidate of solarEstimate.tiltOptimization.candidates) {
       const item = document.createElement('li');
       item.textContent = `${candidate.tiltDeg} degrees: ${new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(candidate.annualAcKwh)} kWh/year`;
-      candidates.append(item);
+      tiltCandidates.append(item);
     }
-    comparison.append(comparisonSummary, candidates);
+    tiltComparison.append(tiltSummary, tiltCandidates);
+    const azimuthComparison = document.createElement('details');
+    const azimuthSummary = document.createElement('summary');
+    azimuthSummary.textContent = 'Azimuth comparison (annual AC production)';
+    const azimuthCandidates = document.createElement('ul');
+    for (const candidate of solarEstimate.azimuthOptimization.candidates) {
+      const item = document.createElement('li');
+      item.textContent = `${candidate.azimuthDeg} degrees at ${candidate.tiltDeg} degrees tilt: ${new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(candidate.annualAcKwh)} kWh/year`;
+      azimuthCandidates.append(item);
+    }
+    azimuthComparison.append(azimuthSummary, azimuthCandidates);
     const assumptions = document.createElement('ul');
     assumptions.className = 'solar-assumptions';
     for (const assumption of solarEstimate.assumptions) {
@@ -72,7 +88,7 @@ try {
       item.textContent = assumption.message;
       assumptions.append(item);
     }
-    result.replaceChildren(list, note, comparison, assumptions);
+    result.replaceChildren(list, note, tiltComparison, azimuthComparison, assumptions);
 
     if (solarEstimate.warnings.length > 0) {
       const warnings = document.createElement('ul');
@@ -101,8 +117,8 @@ try {
       estimateSolar(request)
         .then(solarEstimate => {
           if (currentGeneration !== generation) return;
-          renderSolarResult(solarEstimate);
-          status.textContent = 'Solar estimate ready. Azimuth optimization and cost results are not connected yet.';
+          renderSolarResult(solarEstimate, request);
+          status.textContent = 'Solar estimate ready. Physical roof suitability is not assessed; costs are handled by the separate cost/results module.';
         })
         .catch(error => {
           if (currentGeneration !== generation) return;

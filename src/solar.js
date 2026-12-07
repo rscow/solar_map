@@ -37,6 +37,41 @@ function hasValidTiltOptimization(optimization) {
   return optimization.recommendedTiltDeg === bestTilt;
 }
 
+function hasValidAzimuthOptimization(optimization, recommendedTiltDeg) {
+  if (
+    !optimization ||
+    typeof optimization !== 'object' ||
+    optimization.tiltDeg !== recommendedTiltDeg ||
+    !Array.isArray(optimization.candidates) ||
+    optimization.candidates.length !== 12
+  ) {
+    return false;
+  }
+
+  const seenAzimuths = new Set();
+  for (const [index, candidate] of optimization.candidates.entries()) {
+    if (
+      !Number.isFinite(candidate?.azimuthDeg) ||
+      candidate.azimuthDeg !== index * 30 ||
+      candidate.tiltDeg !== recommendedTiltDeg ||
+      !Number.isFinite(candidate.annualAcKwh) ||
+      candidate.annualAcKwh < 0 ||
+      seenAzimuths.has(candidate.azimuthDeg)
+    ) {
+      return false;
+    }
+    seenAzimuths.add(candidate.azimuthDeg);
+  }
+
+  const maxProduction = Math.max(...optimization.candidates.map(candidate => candidate.annualAcKwh));
+  const bestAzimuth = Math.min(
+    ...optimization.candidates
+      .filter(candidate => candidate.annualAcKwh === maxProduction)
+      .map(candidate => candidate.azimuthDeg),
+  );
+  return optimization.recommendedAzimuthDeg === bestAzimuth;
+}
+
 export class SolarEstimateError extends Error {
   constructor(code, message) {
     super(message);
@@ -131,7 +166,11 @@ export async function estimateSolar(request, { fetchImpl = globalThis.fetch } = 
     !payload.configuration ||
     typeof payload.configuration !== 'object' ||
     !Array.isArray(payload.warnings) ||
-    !hasValidTiltOptimization(payload.tiltOptimization)
+    !hasValidTiltOptimization(payload.tiltOptimization) ||
+    !hasValidAzimuthOptimization(
+      payload.azimuthOptimization,
+      payload.tiltOptimization.recommendedTiltDeg,
+    )
   ) {
     throw new SolarEstimateError(
       'invalid-provider-response',
@@ -166,7 +205,16 @@ export async function estimateSolar(request, { fetchImpl = globalThis.fetch } = 
         code: 'tilt-optimization',
         message: `Panel tilt candidates of ${payload.tiltOptimization.candidates.map(candidate => `${candidate.tiltDeg} degrees`).join(', ')} were compared at a fixed azimuth of 180 degrees clockwise from north. The recommendation has the highest modeled annual AC production; ties select the smallest tilt.`,
       },
+      {
+        code: 'azimuth-optimization',
+        message: `Panel azimuth candidates of ${payload.azimuthOptimization.candidates.map(candidate => `${candidate.azimuthDeg} degrees`).join(', ')} were compared at the recommended ${payload.azimuthOptimization.tiltDeg}-degree tilt. The recommendation has the highest modeled annual AC production; ties select the smallest azimuth.`,
+      },
+      {
+        code: 'physical-suitability-not-assessed',
+        message: 'Physical roof, structural, and mounting-hardware suitability are not assessed; confirm the recommended configuration with a qualified installer.',
+      },
     ],
     tiltOptimization: payload.tiltOptimization,
+    azimuthOptimization: payload.azimuthOptimization,
   };
 }

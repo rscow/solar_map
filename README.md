@@ -16,7 +16,7 @@ Open [Solar Map on localhost, port 8000](http://127.0.0.1:8000). ES modules and 
 
 Vercel deploys `api/pvwatts.js` as `POST /api/pvwatts`. It accepts coordinates, system capacity in kW DC, panel tilt in degrees, and panel azimuth in degrees. The route calls the fixed PVWatts V8 endpoint with the NSRDB TMY dataset, Standard modules, a fixed roof-mounted array, and the 14-percent total system loss. It reads `PVWATTS_API_KEY` from the server environment. Each estimate models the entered roof configuration plus seven candidate tilt configurations at a fixed azimuth of 180 degrees clockwise from north. The result is a TMY-based point estimate, not a weather-year range.
 
-For local function testing, add `PVWATTS_API_KEY` to the linked Vercel project's Development environment, run `npx vercel pull --environment=development` to refresh Vercel's local project and environment cache, then run `npx vercel dev`. Restart the dev server after changing environment variables. Do not use the Python static server to test the API route; it serves the front end but does not execute Vercel Functions. The route has no application-wide rate limiter yet, so configure one before exposing it as a public production API.
+For local function testing, add `PVWATTS_API_KEY` to the linked Vercel project's Development environment, run `npx vercel pull --environment=development` to refresh Vercel's local project and environment cache, then run `npx vercel dev`. Restart the dev server after changing environment variables. Do not use the Python static server to test the API route; it serves the front end but does not execute Vercel Functions. Each estimate makes 20 PVWatts requests: one entered-roof estimate, seven tilt candidates, then twelve azimuth candidates. There is no application-wide rate limiter yet. Keep Vercel Deployment Protection enabled and do not share a public deployment until a shared rate limiter is configured.
 
 ## Current scope
 
@@ -25,7 +25,7 @@ For local function testing, add `PVWATTS_API_KEY` to the linked Vercel project's
 - Field-specific validation, a roof-capacity guard, retryable provider errors, and preserved inputs.
 - Validated requests for Russell's solar module and Dallin's cost/results module. The request and error contracts are documented in `spec.md`.
 
-The app calculates panel count and system size, requests a PVWatts TMY point estimate for the entered roof configuration, and compares seven candidate panel tilts at a fixed south-facing azimuth. Azimuth optimization and costs are not included yet. Map or search failure never substitutes a location.
+The app calculates panel count and system size, requests a PVWatts TMY point estimate for the entered roof configuration, compares seven candidate panel tilts at a fixed south-facing azimuth, then compares twelve candidate panel azimuths at the recommended tilt. Results explicitly state that physical roof, structural, and mounting-hardware suitability are not assessed. Installation/lifetime costs and bill savings remain assigned to Dallin's cost/results module. Map or search failure never substitutes a location.
 
 ## Integrate
 
@@ -61,4 +61,4 @@ With Python and Chrome or Edge installed, the same suite can run automatically:
 python tools/validate.py
 ```
 
-The script starts a temporary loopback server and launches a browser in headless mode. Deterministic solar-module tests run separately with Node. Live multi-scenario PVWatts validation, azimuth recommendations, cost estimates, and full-flow comparisons remain pending. A manual live smoke check should search Orem, Utah and Omaha, Nebraska, confirm each marker, select a U.S. map point, and retry with internet access disabled. Do not treat fixture results as live-provider validation.
+The script starts a temporary loopback server and launches a browser in headless mode. Deterministic solar-module and proxy tests run separately with Node. Live multi-scenario PVWatts validation and cost estimates remain pending. A manual live smoke check should search Orem, Utah and Omaha, Nebraska, confirm each marker, select a U.S. map point, and retry with internet access disabled. Do not treat fixture results as live-provider validation.

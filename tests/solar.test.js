@@ -37,6 +37,18 @@ function tiltOptimization(recommendedTiltDeg = 40) {
   };
 }
 
+function azimuthOptimization(recommendedAzimuthDeg = 240, tiltDeg = 40) {
+  return {
+    recommendedAzimuthDeg,
+    tiltDeg,
+    candidates: Array.from({ length: 12 }, (_, index) => ({
+      azimuthDeg: index * 30,
+      tiltDeg,
+      annualAcKwh: index === recommendedAzimuthDeg / 30 ? 12_500 : 12_000,
+    })),
+  };
+}
+
 function providerResponse(overrides = {}) {
   return {
     ok: true,
@@ -49,6 +61,7 @@ function providerResponse(overrides = {}) {
       configuration: { lossesPercent: 14, moduleType: 0, arrayType: 1 },
       warnings: [],
       tiltOptimization: tiltOptimization(),
+      azimuthOptimization: azimuthOptimization(),
       ...overrides,
     }),
   };
@@ -96,8 +109,10 @@ test('posts validated location and sizing inputs to the server route', async () 
   assert.equal(result.annualAcKwh, 12_345.6);
   assert.equal(result.dataset, 'nsrdb');
   assert.equal(result.tiltOptimization.recommendedTiltDeg, 40);
+  assert.equal(result.azimuthOptimization.recommendedAzimuthDeg, 240);
   assert.equal(result.assumptions[0].code, 'nsrdb-tmy');
   assert.ok(result.assumptions.some(assumption => assumption.code === 'qualitative-shading'));
+  assert.ok(result.assumptions.some(assumption => assumption.code === 'physical-suitability-not-assessed'));
 });
 
 test('surfaces provider errors without turning them into a solar result', async () => {
@@ -129,6 +144,19 @@ test('rejects a provider tilt recommendation that does not match the best candid
     estimateSolar(request(), {
       fetchImpl: async () => providerResponse({
         tiltOptimization: tiltOptimization(30),
+      }),
+    }),
+    error => error instanceof SolarEstimateError && error.code === 'invalid-provider-response',
+  );
+});
+
+test('rejects an incomplete or inconsistent provider azimuth recommendation', async () => {
+  const incorrectAzimuthOptimization = azimuthOptimization();
+  incorrectAzimuthOptimization.recommendedAzimuthDeg = 210;
+  await assert.rejects(
+    estimateSolar(request(), {
+      fetchImpl: async () => providerResponse({
+        azimuthOptimization: incorrectAzimuthOptimization,
       }),
     }),
     error => error instanceof SolarEstimateError && error.code === 'invalid-provider-response',

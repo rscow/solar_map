@@ -5,6 +5,7 @@ const MODULE_TYPE_STANDARD = 0;
 const ARRAY_TYPE_FIXED_ROOF_MOUNTED = 1;
 const TILT_CANDIDATES_DEG = [0, 10, 20, 30, 40, 50, 60];
 const TILT_SEARCH_AZIMUTH_DEG = 180;
+const AZIMUTH_CANDIDATES_DEG = Array.from({ length: 12 }, (_, index) => index * 30);
 const PVWATTS_INPUT_FIELDS = [
   'lat',
   'lon',
@@ -197,6 +198,58 @@ async function requestPvwatts({ latitudeDeg, longitudeDeg, systemCapacityKwDc, t
   };
 }
 
+async function requestScenarios(baseInputs, scenarios, apiKey) {
+  const results = await Promise.allSettled(
+    scenarios.map(scenario => requestPvwatts({ ...baseInputs, ...scenario }, apiKey)),
+  );
+  const failedIndex = results.findIndex(result => result.status === 'rejected');
+  if (failedIndex !== -1) {
+    return {
+      failure: {
+        reason: results[failedIndex].reason,
+        scenario: scenarios[failedIndex],
+      },
+    };
+  }
+
+  return {
+    results: results.map((result, index) => ({
+      ...result.value,
+      ...scenarios[index],
+    })),
+  };
+}
+
+function sendScenarioFailure(response, failure) {
+  const { reason, scenario } = failure;
+  if (reason instanceof ProviderRequestError) {
+    return sendError(response, reason.status, reason.code, reason.message, {
+      ...reason.details,
+      scenario,
+    });
+  }
+  console.error('Unexpected failure while collecting PVWatts scenarios.');
+  return sendError(response, 502, 'provider_unavailable', 'PVWatts results could not be collected.', {
+    scenario,
+  });
+}
+
+function highestProductionCandidate(candidates, productionKey, tieBreakKey) {
+  let recommended = candidates[0];
+  for (const candidate of candidates.slice(1)) {
+    if (
+      candidate[productionKey] > recommended[productionKey] ||
+      (
+        candidate[productionKey] === recommended[productionKey] &&
+        candidate[tieBreakKey] < recommended[tieBreakKey]
+      )
+    ) {
+      recommended = candidate;
+    }
+  }
+  return recommended;
+}
+
 module.exports = async function pvwattsHandler(request, response) {
   response.setHeader('Cache-Control', 'no-store');
 
@@ -230,42 +283,31 @@ module.exports = async function pvwattsHandler(request, response) {
   }
 
   const { latitudeDeg, longitudeDeg, systemCapacityKwDc, tiltDeg, azimuthDeg } = request.body;
-  const scenarios = [
+  const baseInputs = { latitudeDeg, longitudeDeg, systemCapacityKwDc };
+  const enteredAndTiltScenarios = [
     { tiltDeg, azimuthDeg },
     ...TILT_CANDIDATES_DEG.map(candidateTiltDeg => ({
       tiltDeg: candidateTiltDeg,
       azimuthDeg: TILT_SEARCH_AZIMUTH_DEG,
     })),
   ];
-  const results = await Promise.allSettled(
-    scenarios.map(scenario => requestPvwatts({
-      latitudeDeg,
-      longitudeDeg,
-      systemCapacityKwDc,
-      ...scenario,
-    }, apiKey)),
-  );
-  const failedIndex = results.findIndex(result => result.status === 'rejected');
-  const failedResult = results[failedIndex];
-  if (failedResult) {
-    const error = failedResult.reason;
-    if (error instanceof ProviderRequestError) {
-      return sendError(response, error.status, error.code, error.message, {
-        ...error.details,
-        scenario: scenarios[failedIndex],
-      });
-    }
-    console.error('Unexpected failure while collecting PVWatts scenarios.');
-    return sendError(response, 502, 'provider_unavailable', 'PVWatts results could not be collected.', {
-      scenario: scenarios[failedIndex],
-    });
-  }
+  const enteredAndTilt = await requestScenarios(baseInputs, enteredAndTiltScenarios, apiKey);
+  if (enteredAndTilt.failure) return sendScenarioFailure(response, enteredAndTilt.failure);
 
-  const [roofResult, ...tiltResults] = results.map((result, index) => ({
-    ...result.value,
-    tiltDeg: scenarios[index].tiltDeg,
+  const [roofResult, ...tiltResults] = enteredAndTilt.results;
+  const recommendedTilt = highestProductionCandidate(tiltResults, 'annualAcKwh', 'tiltDeg');
+  const azimuthScenarios = AZIMUTH_CANDIDATES_DEG.map(candidateAzimuthDeg => ({
+    tiltDeg: recommendedTilt.tiltDeg,
+    azimuthDeg: candidateAzimuthDeg,
   }));
-  const inconsistentResult = tiltResults.find(result => (
+  const azimuthRun = await requestScenarios(baseInputs, azimuthScenarios, apiKey);
+  if (azimuthRun.failure) return sendScenarioFailure(response, azimuthRun.failure);
+
+  const azimuthResults = azimuthRun.results;
+  const inconsistentResult = [
+    ...tiltResults,
+    ...azimuthResults,
+  ].find(result => (
     result.modelVersion !== roofResult.modelVersion ||
     result.weatherDataSource !== roofResult.weatherDataSource ||
     result.solarResourceFile !== roofResult.solarResourceFile
@@ -275,20 +317,21 @@ module.exports = async function pvwattsHandler(request, response) {
       response,
       502,
       'inconsistent_provider_source',
-      'PVWatts returned inconsistent source metadata across tilt configurations.',
+      'PVWatts returned inconsistent source metadata across candidate configurations.',
       {
         scenario: {
           tiltDeg: inconsistentResult.tiltDeg,
-          azimuthDeg: TILT_SEARCH_AZIMUTH_DEG,
+          azimuthDeg: inconsistentResult.azimuthDeg,
         },
       },
     );
   }
 
-  let recommendedTilt = tiltResults[0];
-  for (const candidate of tiltResults.slice(1)) {
-    if (candidate.annualAcKwh > recommendedTilt.annualAcKwh) recommendedTilt = candidate;
-  }
+  const recommendedAzimuth = highestProductionCandidate(
+    azimuthResults,
+    'annualAcKwh',
+    'azimuthDeg',
+  );
 
   return response.status(200).json({
     annualAcKwh: roofResult.annualAcKwh,
@@ -315,6 +358,18 @@ module.exports = async function pvwattsHandler(request, response) {
         annualAcKwh: result.annualAcKwh,
       })),
     },
-    warnings: [...new Set(results.flatMap(result => result.value.warnings))],
+    azimuthOptimization: {
+      recommendedAzimuthDeg: recommendedAzimuth.azimuthDeg,
+      tiltDeg: recommendedTilt.tiltDeg,
+      candidates: azimuthResults.map(result => ({
+        azimuthDeg: result.azimuthDeg,
+        tiltDeg: result.tiltDeg,
+        annualAcKwh: result.annualAcKwh,
+      })),
+    },
+    warnings: [...new Set([
+      ...enteredAndTilt.results,
+      ...azimuthResults,
+    ].flatMap(result => result.warnings))],
   });
 };

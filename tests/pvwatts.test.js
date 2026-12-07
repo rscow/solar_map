@@ -133,6 +133,8 @@ test('sends only validated parameters upstream and returns a sanitized result', 
     const requestedUrl = new URL(url);
     requestedUrls.push(requestedUrl);
     const tiltDeg = Number(requestedUrl.searchParams.get('tilt'));
+    const azimuthDeg = Number(requestedUrl.searchParams.get('azimuth'));
+    const azimuthDistance = Math.abs(((azimuthDeg - 240 + 540) % 360) - 180);
     return {
       ok: true,
       status: 200,
@@ -150,7 +152,7 @@ test('sends only validated parameters upstream and returns a sanitized result', 
           tilt: tiltDeg,
           azimuth: Number(requestedUrl.searchParams.get('azimuth')),
         },
-        outputs: { ac_annual: 10_000 - Math.abs(tiltDeg - 40) * 100 },
+        outputs: { ac_annual: 10_000 - Math.abs(tiltDeg - 40) * 100 - azimuthDistance * 10 },
         station_info: {
           weather_data_source: 'NSRDB test source',
           solar_resource_file: 'test-weather-file',
@@ -163,7 +165,7 @@ test('sends only validated parameters upstream and returns a sanitized result', 
 
   await pvwattsHandler(validRequest(), response);
 
-  assert.equal(requestedUrls.length, 8);
+  assert.equal(requestedUrls.length, 20);
   const requestedUrl = requestedUrls[0];
   assert.equal(requestedUrl.origin, 'https://developer.nlr.gov');
   assert.equal(requestedUrl.pathname, '/api/pvwatts/v8.json');
@@ -186,12 +188,17 @@ test('sends only validated parameters upstream and returns a sanitized result', 
     url.searchParams.get('array_type') === '1'
   )));
   assert.deepEqual(
-    requestedUrls.slice(1).map(url => Number(url.searchParams.get('tilt'))),
+    requestedUrls.slice(1, 8).map(url => Number(url.searchParams.get('tilt'))),
     [0, 10, 20, 30, 40, 50, 60],
   );
-  assert.ok(requestedUrls.slice(1).every(url => url.searchParams.get('azimuth') === '180'));
+  assert.ok(requestedUrls.slice(1, 8).every(url => url.searchParams.get('azimuth') === '180'));
+  assert.deepEqual(
+    requestedUrls.slice(8).map(url => Number(url.searchParams.get('azimuth'))),
+    [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330],
+  );
+  assert.ok(requestedUrls.slice(8).every(url => url.searchParams.get('tilt') === '40'));
   assert.equal(response.statusCode, 200);
-  assert.equal(response.body.annualAcKwh, 9_500);
+  assert.equal(response.body.annualAcKwh, 8_900);
   assert.deepEqual(response.body.location, { latitudeDeg: 40.1, longitudeDeg: -111.9 });
   assert.equal(response.body.dataset, 'nsrdb');
   assert.equal(response.body.configuration.moduleType, 0);
@@ -202,6 +209,12 @@ test('sends only validated parameters upstream and returns a sanitized result', 
   assert.equal(response.body.tiltOptimization.recommendedTiltDeg, 40);
   assert.equal(response.body.tiltOptimization.azimuthDeg, 180);
   assert.deepEqual(response.body.tiltOptimization.candidates.map(item => item.tiltDeg), [0, 10, 20, 30, 40, 50, 60]);
+  assert.equal(response.body.azimuthOptimization.recommendedAzimuthDeg, 240);
+  assert.equal(response.body.azimuthOptimization.tiltDeg, 40);
+  assert.deepEqual(
+    response.body.azimuthOptimization.candidates.map(item => item.azimuthDeg),
+    [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330],
+  );
   assert.deepEqual(response.body.warnings, ['Test warning [REDACTED]']);
   assert.equal(JSON.stringify(response.body).includes(apiKey), false);
   assert.equal(response.headers['Cache-Control'], 'no-store');
@@ -279,12 +292,43 @@ test('selects the smallest tilt when candidate production ties', async t => {
 
   assert.equal(response.statusCode, 200);
   assert.equal(response.body.tiltOptimization.recommendedTiltDeg, 0);
+  assert.equal(response.body.azimuthOptimization.recommendedAzimuthDeg, 0);
 });
 
-test('rejects tilt candidates with inconsistent weather provenance', async t => {
+test('does not return an azimuth recommendation when any candidate fails', async t => {
   withApiKey(t, 'test-key');
   withFetch(t, async url => {
-    const tiltDeg = Number(new URL(url).searchParams.get('tilt'));
+    const requestedUrl = new URL(url);
+    if (requestedUrl.searchParams.get('azimuth') === '240') {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ errors: ['Candidate unavailable'] }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        version: '8.0.0',
+        outputs: { ac_annual: 7200 },
+        station_info: { weather_data_source: 'NSRDB test source' },
+      }),
+    };
+  });
+  const response = createResponse();
+
+  await pvwattsHandler(validRequest(), response);
+
+  assert.equal(response.statusCode, 502);
+  assert.equal(response.body.error, 'provider_error');
+  assert.deepEqual(response.body.details.scenario, { tiltDeg: 0, azimuthDeg: 240 });
+});
+
+test('rejects candidates with inconsistent weather provenance', async t => {
+  withApiKey(t, 'test-key');
+  withFetch(t, async url => {
+    const requestedUrl = new URL(url);
     return {
       ok: true,
       status: 200,
@@ -292,7 +336,9 @@ test('rejects tilt candidates with inconsistent weather provenance', async t => 
         version: '8.0.0',
         outputs: { ac_annual: 7200 },
         station_info: {
-          weather_data_source: tiltDeg === 40 ? 'Different NSRDB source' : 'NSRDB test source',
+          weather_data_source: requestedUrl.searchParams.get('azimuth') === '240'
+            ? 'Different NSRDB source'
+            : 'NSRDB test source',
         },
       }),
     };
@@ -303,7 +349,7 @@ test('rejects tilt candidates with inconsistent weather provenance', async t => 
 
   assert.equal(response.statusCode, 502);
   assert.equal(response.body.error, 'inconsistent_provider_source');
-  assert.deepEqual(response.body.details.scenario, { tiltDeg: 40, azimuthDeg: 180 });
+  assert.deepEqual(response.body.details.scenario, { tiltDeg: 0, azimuthDeg: 240 });
 });
 
 test('returns provider failures explicitly', async t => {

@@ -293,3 +293,10 @@
 
 **Summary of response:** Reviewed the remaining specification items and requested decisions on including the teammate-owned cost module, the azimuth search grid, how to assess physical roof suitability, and the backing service and limit for production rate limiting before making those changes.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-06 17:34 (local time)
+**Prompt:**
+> costScope=defer-to-dallin; azimuthGrid=30-degree-grid; roofSuitability=display-not-assessed; rateLimit=defer-rate-limit
+
+**Summary of response:** Implemented a 12-candidate azimuth comparison after the seven-candidate tilt search and added visible disclosure that physical roof suitability is not assessed. Kept cost estimates with Dallin’s module and documented that public deployment must remain protected until application-wide rate limiting is configured.
+**Files changed:** api/pvwatts.js, src/solar.js, src/main.js, tests/pvwatts.test.js, tests/solar.test.js, spec.md, README.md, prompt-logs/rscow.md
