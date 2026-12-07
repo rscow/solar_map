@@ -272,3 +272,10 @@
 
 **Summary of response:** Recorded tilt-only orientation search as the selected first milestone. Asked for approval of a bounded candidate grid and a fixed south-facing azimuth before implementing the additional PVWatts simulations.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-06 17:26 (local time)
+**Prompt:**
+> 10-degree-steps
+
+**Summary of response:** Implemented the approved tilt-only search across seven candidate angles from 0 to 60 degrees at a fixed south-facing azimuth. The entered-roof production remains separate, and the result shows the recommended tilt and candidate comparison with provenance and failure handling.
+**Files changed:** api/pvwatts.js, src/solar.js, src/main.js, tests/pvwatts.test.js, tests/solar.test.js, spec.md, README.md, prompt-logs/rscow.md

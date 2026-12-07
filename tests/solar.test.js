@@ -21,6 +21,22 @@ function request(overrides = {}) {
   };
 }
 
+function tiltOptimization(recommendedTiltDeg = 40) {
+  return {
+    recommendedTiltDeg,
+    azimuthDeg: 180,
+    candidates: [
+      { tiltDeg: 0, annualAcKwh: 8_000 },
+      { tiltDeg: 10, annualAcKwh: 8_500 },
+      { tiltDeg: 20, annualAcKwh: 9_000 },
+      { tiltDeg: 30, annualAcKwh: 9_500 },
+      { tiltDeg: 40, annualAcKwh: 10_000 },
+      { tiltDeg: 50, annualAcKwh: 9_500 },
+      { tiltDeg: 60, annualAcKwh: 9_000 },
+    ],
+  };
+}
+
 function providerResponse(overrides = {}) {
   return {
     ok: true,
@@ -32,6 +48,7 @@ function providerResponse(overrides = {}) {
       solarResourceFile: 'resource.csv',
       configuration: { lossesPercent: 14, moduleType: 0, arrayType: 1 },
       warnings: [],
+      tiltOptimization: tiltOptimization(),
       ...overrides,
     }),
   };
@@ -78,6 +95,7 @@ test('posts validated location and sizing inputs to the server route', async () 
   });
   assert.equal(result.annualAcKwh, 12_345.6);
   assert.equal(result.dataset, 'nsrdb');
+  assert.equal(result.tiltOptimization.recommendedTiltDeg, 40);
   assert.equal(result.assumptions[0].code, 'nsrdb-tmy');
   assert.ok(result.assumptions.some(assumption => assumption.code === 'qualitative-shading'));
 });
@@ -101,6 +119,17 @@ test('rejects incomplete successful provider payloads', async () => {
   await assert.rejects(
     estimateSolar(request(), {
       fetchImpl: async () => providerResponse({ weatherDataSource: null }),
+    }),
+    error => error instanceof SolarEstimateError && error.code === 'invalid-provider-response',
+  );
+});
+
+test('rejects a provider tilt recommendation that does not match the best candidate', async () => {
+  await assert.rejects(
+    estimateSolar(request(), {
+      fetchImpl: async () => providerResponse({
+        tiltOptimization: tiltOptimization(30),
+      }),
     }),
     error => error instanceof SolarEstimateError && error.code === 'invalid-provider-response',
   );

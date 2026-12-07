@@ -3,6 +3,40 @@ import { DEFAULTS } from './inputs.js';
 const MIN_PVWATTS_CAPACITY_KW_DC = 0.05;
 const MAX_PVWATTS_CAPACITY_KW_DC = 500_000;
 
+function hasValidTiltOptimization(optimization) {
+  if (
+    !optimization ||
+    typeof optimization !== 'object' ||
+    optimization.azimuthDeg !== 180 ||
+    !Array.isArray(optimization.candidates) ||
+    optimization.candidates.length !== 7
+  ) {
+    return false;
+  }
+
+  const seenTilts = new Set();
+  for (const [index, candidate] of optimization.candidates.entries()) {
+    if (
+      !Number.isFinite(candidate?.tiltDeg) ||
+      candidate.tiltDeg !== index * 10 ||
+      !Number.isFinite(candidate.annualAcKwh) ||
+      candidate.annualAcKwh < 0 ||
+      seenTilts.has(candidate.tiltDeg)
+    ) {
+      return false;
+    }
+    seenTilts.add(candidate.tiltDeg);
+  }
+
+  const maxProduction = Math.max(...optimization.candidates.map(candidate => candidate.annualAcKwh));
+  const bestTilt = Math.min(
+    ...optimization.candidates
+      .filter(candidate => candidate.annualAcKwh === maxProduction)
+      .map(candidate => candidate.tiltDeg),
+  );
+  return optimization.recommendedTiltDeg === bestTilt;
+}
+
 export class SolarEstimateError extends Error {
   constructor(code, message) {
     super(message);
@@ -96,7 +130,8 @@ export async function estimateSolar(request, { fetchImpl = globalThis.fetch } = 
     payload.dataset !== 'nsrdb' ||
     !payload.configuration ||
     typeof payload.configuration !== 'object' ||
-    !Array.isArray(payload.warnings)
+    !Array.isArray(payload.warnings) ||
+    !hasValidTiltOptimization(payload.tiltOptimization)
   ) {
     throw new SolarEstimateError(
       'invalid-provider-response',
@@ -127,6 +162,11 @@ export async function estimateSolar(request, { fetchImpl = globalThis.fetch } = 
         code: 'qualitative-shading',
         message: `The selected shading level is ${request.building.shading}; no additional shading adjustment is applied.`,
       },
+      {
+        code: 'tilt-optimization',
+        message: `Panel tilt candidates of ${payload.tiltOptimization.candidates.map(candidate => `${candidate.tiltDeg} degrees`).join(', ')} were compared at a fixed azimuth of 180 degrees clockwise from north. The recommendation has the highest modeled annual AC production; ties select the smallest tilt.`,
+      },
     ],
+    tiltOptimization: payload.tiltOptimization,
   };
 }

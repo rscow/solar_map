@@ -89,6 +89,9 @@ All primary inputs are labeled with units. Unknown building values use documente
 ## Panel Configuration
 
 - Recommend a panel tilt in degrees by comparing modeled annual generation at candidate tilt angles.
+- Use candidate tilts of 0, 10, 20, 30, 40, 50, and 60 degrees at a fixed azimuth of 180 degrees clockwise from north. Keep location, system capacity, and other PVWatts settings constant across candidates.
+- Recommend the candidate with the highest modeled annual AC production; if candidates tie, choose the smallest tilt.
+- Keep the annual production estimate for the entered roof tilt and azimuth separate from the candidate comparison. Disclose that the tilt search assumes a south-facing azimuth and does not optimize azimuth.
 - Recommend panel azimuth in degrees clockwise from north when roof orientation is known.
 - If roof azimuth is unknown, assume a south-facing roof for a rough estimate.
 - Show the entered roof tilt separately. Achieving a different panel tilt may require mounting hardware.
@@ -131,7 +134,7 @@ All primary inputs are labeled with units. Unknown building values use documente
 - Use a server-side proxy for PVWatts requests. Keep the required API key out of browser code and source control.
 - The Vercel `POST /api/pvwatts` function accepts latitude, longitude, system capacity in kW DC, tilt in degrees, and azimuth in degrees. It calls the fixed PVWatts V8 endpoint with `dataset=nsrdb` and the server-only `PVWATTS_API_KEY`; it must not accept a caller-supplied URL, API key, or other unrecognized fields.
 - Apply `module_type=0`, `array_type=1`, and the 14-percent total system loss once. Convert an input azimuth of 360 degrees to 0 degrees for the PVWatts request while retaining the entered value in the displayed inputs. Leave other unspecified PVWatts inputs at V8 defaults and preserve provider-reported inputs, excluding credentials, with the result.
-- Return annual AC production in kWh, dataset, model version, weather source, configuration, and warnings. Represent invalid requests, missing server configuration, timeouts, and provider failures with explicit non-success responses.
+- Return annual AC production in kWh for the entered roof configuration, the seven tilt-candidate production values, the recommended tilt, dataset, model version, weather source, configuration, and warnings. The tilt candidates use a fixed azimuth of 180 degrees clockwise from north and the same location, capacity, and model settings. Represent invalid requests, missing server configuration, timeouts, and provider failures with explicit non-success responses.
 - Reference documentation: [PVWatts V8 API](https://developer.nlr.gov/docs/solar/pvwatts/v8/), [PVWatts system losses](https://pvwatts.nlr.gov/docs/help_system_sysloss.php), and [NLR weather-file uncertainty guidance](https://samrepo.nlr.gov/help/pvuncertainty.html).
 - Address lookup, map display, and irradiance data failures should return nonblocking messages and preserve entered values.
 
@@ -159,7 +162,7 @@ All primary inputs are labeled with units. Unknown building values use documente
    - Area after the 10-percent reserve: 700 square feet x 0.90 = 630 square feet
    - Maximum area-based panel count: floor(630 / 17.894) = 35 panels
 4. Independently calculate system size: 35 panels x 400 watts DC / 1,000 = 14.0 kW DC.
-5. Run PVWatts V8 for the Orem coordinates using the NSRDB TMY dataset, Standard modules, and a fixed roof-mounted array. Verify that one point estimate is returned and that the 14-percent total system loss is applied once. Disclose the light-shading selection without applying an additional shading factor.
+5. Run PVWatts V8 for the Orem coordinates using the NSRDB TMY dataset, Standard modules, and a fixed roof-mounted array. Verify that the annual production estimate uses the entered roof tilt and azimuth, and that seven tilt candidates from 0 to 60 degrees in 10-degree increments are evaluated at a fixed azimuth of 180 degrees clockwise from north. Verify that the recommendation matches the highest candidate output and that the 14-percent total system loss is applied once per modeled configuration. Disclose the light-shading selection without applying an additional shading factor.
 6. Verify that the results show entered roof tilt separately from any recommended panel tilt.
 7. Recalculate annual electricity-cost savings from the production estimate and $0.15/kWh only when the savings output is claimed.
 8. Recalculate installation cost and lifetime ownership cost from the assumptions shown in the result, and confirm that incentives, financing, taxes, and exact bill savings are excluded.
@@ -215,7 +218,7 @@ All primary inputs are labeled with units. Unknown building values use documente
    - Area after the 10-percent reserve: 3,000 square feet x 0.90 = 2,700 square feet
    - Maximum area-based panel count: floor(2,700 / 17.894) = 150 panels
 4. Independently calculate system size: 150 panels x 400 watts DC / 1,000 = 60.0 kW DC.
-5. Run PVWatts V8 for the Omaha coordinates using the NSRDB TMY dataset, Standard modules, and a fixed roof-mounted array. Verify that one point estimate is returned and that the 14-percent total system loss is applied once. Disclose the light-shading selection without applying an additional shading factor.
+5. Run PVWatts V8 for the Omaha coordinates using the NSRDB TMY dataset, Standard modules, and a fixed roof-mounted array. Verify that the annual production estimate uses the entered roof tilt and azimuth, and that seven tilt candidates from 0 to 60 degrees in 10-degree increments are evaluated at a fixed azimuth of 180 degrees clockwise from north. Verify that the recommendation matches the highest candidate output and that the 14-percent total system loss is applied once per modeled configuration. Disclose the light-shading selection without applying an additional shading factor.
 6. Verify that the warehouse type does not alter the energy calculation unless a documented calculation model is added.
 7. Verify that the result distinguishes the nearly flat 2.5-degree roof tilt from mounting equipment that would achieve a recommended tilt.
 8. Recalculate annual electricity-cost savings from the annual production estimate and $0.15/kWh if the savings output is included.
@@ -287,11 +290,11 @@ All primary inputs are labeled with units. Unknown building values use documente
 
 ### PVWatts proxy
 
-**What to test:** Send valid and invalid JSON requests to `POST /api/pvwatts` with the provider mocked. Also test a missing `PVWATTS_API_KEY`, an upstream timeout or error, and a response without annual production or model-version metadata.
+**What to test:** Send valid and invalid JSON requests to `POST /api/pvwatts` with the provider mocked. Verify the entered-roof estimate and all seven tilt candidates use the same coordinates, system capacity, and model settings, and that candidate azimuth is fixed at 180 degrees clockwise from north. Also test a missing `PVWATTS_API_KEY`, an upstream timeout or error, a failed candidate, and a response without annual production or model-version metadata.
 
-**What should happen:** The route accepts only the documented fields and valid PVWatts ranges, calls only the fixed PVWatts V8 endpoint, applies the NSRDB dataset and 14-percent system loss, and returns a sanitized result or explicit error.
+**What should happen:** The route accepts only the documented fields and valid PVWatts ranges, calls only the fixed PVWatts V8 endpoint, applies the NSRDB dataset and 14-percent system loss to each modeled configuration, and returns the entered-roof estimate plus a recommendation from the highest-producing candidate, or an explicit error if any required configuration fails.
 
-**How to know it worked:** No API key appears in the browser response or returned configuration; every successful result contains annual AC production, the NSRDB dataset and weather source, the model version, and the configuration used.
+**How to know it worked:** No API key appears in the browser response or returned configuration; every successful result contains annual AC production, all seven candidate tilts and outputs, the recommended tilt, the NSRDB dataset and weather source, the model version, and the configuration used.
 
 ### NSRDB TMY data unavailable
 

@@ -3,6 +3,8 @@ const PROVIDER_TIMEOUT_MS = 8_000;
 const DEFAULT_LOSSES_PERCENT = 14;
 const MODULE_TYPE_STANDARD = 0;
 const ARRAY_TYPE_FIXED_ROOF_MOUNTED = 1;
+const TILT_CANDIDATES_DEG = [0, 10, 20, 30, 40, 50, 60];
+const TILT_SEARCH_AZIMUTH_DEG = 180;
 const PVWATTS_INPUT_FIELDS = [
   'lat',
   'lon',
@@ -95,6 +97,106 @@ function providerWarnings(warnings, apiKey) {
     .slice(0, 20);
 }
 
+class ProviderRequestError extends Error {
+  constructor(status, code, message, details) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+async function requestPvwatts({ latitudeDeg, longitudeDeg, systemCapacityKwDc, tiltDeg, azimuthDeg }, apiKey) {
+  const pvwattsAzimuthDeg = azimuthDeg === 360 ? 0 : azimuthDeg;
+  const url = new URL(PVWATTS_URL);
+  url.search = new URLSearchParams({
+    api_key: apiKey,
+    lat: String(latitudeDeg),
+    lon: String(longitudeDeg),
+    dataset: 'nsrdb',
+    system_capacity: String(systemCapacityKwDc),
+    module_type: String(MODULE_TYPE_STANDARD),
+    losses: String(DEFAULT_LOSSES_PERCENT),
+    array_type: String(ARRAY_TYPE_FIXED_ROOF_MOUNTED),
+    tilt: String(tiltDeg),
+    azimuth: String(pvwattsAzimuthDeg),
+  });
+
+  let upstreamResponse;
+  try {
+    upstreamResponse = await fetch(url, {
+      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+      redirect: 'error',
+    });
+  } catch (error) {
+    if (error?.name === 'TimeoutError') {
+      throw new ProviderRequestError(504, 'provider_timeout', 'PVWatts did not respond in time.');
+    }
+    throw new ProviderRequestError(502, 'provider_unavailable', 'PVWatts could not be reached.');
+  }
+
+  let payload;
+  try {
+    payload = await upstreamResponse.json();
+  } catch {
+    throw new ProviderRequestError(502, 'invalid_provider_response', 'PVWatts returned invalid JSON.');
+  }
+
+  if (!upstreamResponse.ok) {
+    throw new ProviderRequestError(
+      502,
+      'provider_error',
+      'PVWatts rejected the request.',
+      { providerStatus: upstreamResponse.status },
+    );
+  }
+
+  const errors = providerMessages(payload?.errors, apiKey);
+  if (errors.length > 0) {
+    throw new ProviderRequestError(
+      502,
+      'provider_error',
+      'PVWatts could not calculate production for this weather data source.',
+      { providerErrors: errors },
+    );
+  }
+
+  const annualAcKwh = payload?.outputs?.ac_annual;
+  if (typeof annualAcKwh !== 'number' || !Number.isFinite(annualAcKwh)) {
+    throw new ProviderRequestError(
+      502,
+      'missing_annual_output',
+      'PVWatts did not return annual AC production.',
+    );
+  }
+
+  if (typeof payload.version !== 'string' || payload.version.length === 0) {
+    throw new ProviderRequestError(
+      502,
+      'missing_model_version',
+      'PVWatts did not return its model version.',
+    );
+  }
+
+  const stationInfo = payload.station_info ?? {};
+  if (typeof stationInfo.weather_data_source !== 'string' || stationInfo.weather_data_source.length === 0) {
+    throw new ProviderRequestError(
+      502,
+      'missing_weather_source',
+      'PVWatts did not identify the weather data source.',
+    );
+  }
+
+  return {
+    annualAcKwh,
+    modelVersion: payload.version,
+    weatherDataSource: stationInfo.weather_data_source,
+    solarResourceFile: stationInfo.solar_resource_file ?? null,
+    pvwattsInputs: providerInputs(payload.inputs),
+    warnings: providerWarnings(payload.warnings, apiKey),
+  };
+}
+
 module.exports = async function pvwattsHandler(request, response) {
   response.setHeader('Cache-Control', 'no-store');
 
@@ -128,98 +230,73 @@ module.exports = async function pvwattsHandler(request, response) {
   }
 
   const { latitudeDeg, longitudeDeg, systemCapacityKwDc, tiltDeg, azimuthDeg } = request.body;
-  const pvwattsAzimuthDeg = azimuthDeg === 360 ? 0 : azimuthDeg;
-  const url = new URL(PVWATTS_URL);
-  url.search = new URLSearchParams({
-    api_key: apiKey,
-    lat: String(latitudeDeg),
-    lon: String(longitudeDeg),
-    dataset: 'nsrdb',
-    system_capacity: String(systemCapacityKwDc),
-    module_type: String(MODULE_TYPE_STANDARD),
-    losses: String(DEFAULT_LOSSES_PERCENT),
-    array_type: String(ARRAY_TYPE_FIXED_ROOF_MOUNTED),
-    tilt: String(tiltDeg),
-    azimuth: String(pvwattsAzimuthDeg),
-  });
-
-  let upstreamResponse;
-  try {
-    upstreamResponse = await fetch(url, {
-      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
-      redirect: 'error',
-    });
-  } catch (error) {
-    if (error?.name === 'TimeoutError') {
-      return sendError(response, 504, 'provider_timeout', 'PVWatts did not respond in time.');
+  const scenarios = [
+    { tiltDeg, azimuthDeg },
+    ...TILT_CANDIDATES_DEG.map(candidateTiltDeg => ({
+      tiltDeg: candidateTiltDeg,
+      azimuthDeg: TILT_SEARCH_AZIMUTH_DEG,
+    })),
+  ];
+  const results = await Promise.allSettled(
+    scenarios.map(scenario => requestPvwatts({
+      latitudeDeg,
+      longitudeDeg,
+      systemCapacityKwDc,
+      ...scenario,
+    }, apiKey)),
+  );
+  const failedIndex = results.findIndex(result => result.status === 'rejected');
+  const failedResult = results[failedIndex];
+  if (failedResult) {
+    const error = failedResult.reason;
+    if (error instanceof ProviderRequestError) {
+      return sendError(response, error.status, error.code, error.message, {
+        ...error.details,
+        scenario: scenarios[failedIndex],
+      });
     }
-    return sendError(response, 502, 'provider_unavailable', 'PVWatts could not be reached.');
+    console.error('Unexpected failure while collecting PVWatts scenarios.');
+    return sendError(response, 502, 'provider_unavailable', 'PVWatts results could not be collected.', {
+      scenario: scenarios[failedIndex],
+    });
   }
 
-  let payload;
-  try {
-    payload = await upstreamResponse.json();
-  } catch {
-    return sendError(response, 502, 'invalid_provider_response', 'PVWatts returned invalid JSON.');
-  }
-
-  if (!upstreamResponse.ok) {
+  const [roofResult, ...tiltResults] = results.map((result, index) => ({
+    ...result.value,
+    tiltDeg: scenarios[index].tiltDeg,
+  }));
+  const inconsistentResult = tiltResults.find(result => (
+    result.modelVersion !== roofResult.modelVersion ||
+    result.weatherDataSource !== roofResult.weatherDataSource ||
+    result.solarResourceFile !== roofResult.solarResourceFile
+  ));
+  if (inconsistentResult) {
     return sendError(
       response,
       502,
-      'provider_error',
-      'PVWatts rejected the request.',
-      { providerStatus: upstreamResponse.status },
+      'inconsistent_provider_source',
+      'PVWatts returned inconsistent source metadata across tilt configurations.',
+      {
+        scenario: {
+          tiltDeg: inconsistentResult.tiltDeg,
+          azimuthDeg: TILT_SEARCH_AZIMUTH_DEG,
+        },
+      },
     );
   }
 
-  const errors = providerMessages(payload?.errors, apiKey);
-  if (errors.length > 0) {
-    return sendError(
-      response,
-      502,
-      'provider_error',
-      'PVWatts could not calculate production for this weather data source.',
-      { providerErrors: errors },
-    );
-  }
-
-  const annualAcKwh = payload?.outputs?.ac_annual;
-  if (typeof annualAcKwh !== 'number' || !Number.isFinite(annualAcKwh)) {
-    return sendError(
-      response,
-      502,
-      'missing_annual_output',
-      'PVWatts did not return annual AC production.',
-    );
-  }
-
-  if (typeof payload.version !== 'string' || payload.version.length === 0) {
-    return sendError(
-      response,
-      502,
-      'missing_model_version',
-      'PVWatts did not return its model version.',
-    );
-  }
-
-  const stationInfo = payload.station_info ?? {};
-  if (typeof stationInfo.weather_data_source !== 'string' || stationInfo.weather_data_source.length === 0) {
-    return sendError(
-      response,
-      502,
-      'missing_weather_source',
-      'PVWatts did not identify the weather data source.',
-    );
+  let recommendedTilt = tiltResults[0];
+  for (const candidate of tiltResults.slice(1)) {
+    if (candidate.annualAcKwh > recommendedTilt.annualAcKwh) recommendedTilt = candidate;
   }
 
   return response.status(200).json({
-    annualAcKwh,
+    annualAcKwh: roofResult.annualAcKwh,
     location: { latitudeDeg, longitudeDeg },
     dataset: 'nsrdb',
-    modelVersion: payload.version,
-    weatherDataSource: stationInfo.weather_data_source,
-    solarResourceFile: stationInfo.solar_resource_file ?? null,
+    modelVersion: roofResult.modelVersion,
+    weatherDataSource: roofResult.weatherDataSource,
+    solarResourceFile: roofResult.solarResourceFile,
     configuration: {
       moduleType: MODULE_TYPE_STANDARD,
       arrayType: ARRAY_TYPE_FIXED_ROOF_MOUNTED,
@@ -227,9 +304,17 @@ module.exports = async function pvwattsHandler(request, response) {
       lossesPercent: DEFAULT_LOSSES_PERCENT,
       tiltDeg,
       azimuthDeg,
-      pvwattsAzimuthDeg,
-      pvwattsInputs: providerInputs(payload.inputs),
+      pvwattsAzimuthDeg: azimuthDeg === 360 ? 0 : azimuthDeg,
+      pvwattsInputs: roofResult.pvwattsInputs,
     },
-    warnings: providerWarnings(payload.warnings, apiKey),
+    tiltOptimization: {
+      recommendedTiltDeg: recommendedTilt.tiltDeg,
+      azimuthDeg: TILT_SEARCH_AZIMUTH_DEG,
+      candidates: tiltResults.map((result, index) => ({
+        tiltDeg: TILT_CANDIDATES_DEG[index],
+        annualAcKwh: result.annualAcKwh,
+      })),
+    },
+    warnings: [...new Set(results.flatMap(result => result.value.warnings))],
   });
 };
