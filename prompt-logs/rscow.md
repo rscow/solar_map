@@ -244,3 +244,10 @@
 
 **Summary of response:** Explained that the route process may not be receiving the key despite its presence in project settings and `.env.local`; asked whether the error came from local Vercel development or a deployed Vercel URL to identify the correct environment source.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-06 17:07 (local time)
+**Prompt:**
+> local-vercel-dev
+
+**Summary of response:** Identified the local Vercel CLI environment cache as the likely issue and prepared steps to refresh the Development variables, restart the function server, and check key presence without displaying the value.
+**Files changed:** prompt-logs/rscow.md
