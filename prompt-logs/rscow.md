@@ -279,3 +279,10 @@
 
 **Summary of response:** Implemented the approved tilt-only search across seven candidate angles from 0 to 60 degrees at a fixed south-facing azimuth. The entered-roof production remains separate, and the result shows the recommended tilt and candidate comparison with provenance and failure handling.
 **Files changed:** api/pvwatts.js, src/solar.js, src/main.js, tests/pvwatts.test.js, tests/solar.test.js, spec.md, README.md, prompt-logs/rscow.md
+
+## 2026-12-06 17:29 (local time)
+**Prompt:**
+> is there anything else that needs to be done with the solar data and estimates section mentioned in spec.md?
+
+**Summary of response:** Compared the implemented TMY point estimate and tilt search against the solar requirements in `spec.md`. Identified azimuth optimization, roof-configuration suitability, live multi-scenario validation, and production rate limiting as remaining work; cost and savings belong to the separate cost/results owner.
+**Files changed:** prompt-logs/rscow.md
