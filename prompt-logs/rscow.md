@@ -251,3 +251,10 @@
 
 **Summary of response:** Identified the local Vercel CLI environment cache as the likely issue and prepared steps to refresh the Development variables, restart the function server, and check key presence without displaying the value.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-06 17:16 (local time)
+**Prompt:**
+> ok the request was verified. it worked!
+
+**Summary of response:** Acknowledged that the live PVWatts request succeeded and reminded the user not to share the API key.
+**Files changed:** prompt-logs/rscow.md
