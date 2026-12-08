@@ -105,3 +105,10 @@
 
 **Summary of response:** Read the current validation cases and solar/cost implementation and explained the panel-area conversion, roof reserve, whole-panel sizing, PVWatts production process, orientation comparisons, installation cost, maintenance, inverter allowance, lifetime ownership cost, and annual savings for Orem and Omaha. Distinguished arithmetic results from provider-dependent annual energy and savings, and identified the Omaha tilt-grid mismatch and the unused annual degradation assumption. No application code was changed.
 **Files changed:** prompt-logs/zkedd.md
+
+## 2026-12-08 12:10 (local time)
+**Prompt:**
+> Explain the annual savings section to me. why does it use AC production, where does it get that value from, and does the savings value mean that solar would cost that amount less than traditional electricity production?
+
+**Summary of response:** Explained that annual savings represent the gross value of avoided utility electricity purchases, calculated from modeled annual AC production multiplied by the electricity price. Traced production from PVWatts and NSRDB weather data through the solar result into the cost module, explained inverter conversion and test fixtures, and distinguished gross bill savings from solar ownership costs, net financial benefit, and electricity generation costs.
+**Files changed:** prompt-logs/zkedd.md
