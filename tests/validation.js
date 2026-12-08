@@ -1,6 +1,7 @@
 import { buildEstimateRequest, DEFAULTS, InputError, parseCoordinates } from '../src/inputs.js';
 import { createLocationProvider } from '../src/location.js';
 import { mountLocationInputs } from '../src/app.js';
+import { estimateMockCost, estimateMockSolar } from '../src/mock-estimates.js';
 
 let passed = 0;
 let failed = 0;
@@ -35,6 +36,22 @@ for (const [name, raw, location] of [['VC-1 Orem', base, orem], ['VC-2 Omaha', w
     assert(!JSON.stringify(result.request).includes(location.label), 'Address label leaked into request');
   });
 }
+await test('VC-1 deterministic mock solar and cost results match the result contract', () => {
+  const outcome = buildEstimateRequest(base, orem);
+  assert(outcome.ok);
+  const solar = estimateMockSolar(outcome.request);
+  const cost = estimateMockCost(outcome.request, solar);
+  equal(solar.panelCount, 35);
+  equal(solar.systemCapacityKwDc, 14);
+  equal(cost.installationCostUsd, 35_000);
+  equal(cost.lifetimeOwnershipCostUsd, 49_000);
+  equal(solar.tiltOptimization.recommendedTiltDeg, 40);
+  equal(solar.azimuthOptimization.recommendedAzimuthDeg, 180);
+  equal(cost.annualBillSavingsUsdPerYear, solar.annualAcKwh * 0.15);
+  assert(solar.assumptions.some(item => item.code === 'deterministic-mock'));
+  assert(solar.warnings.some(item => item.includes('no live PVWatts')));
+  assert(cost.assumptions.some(item => item.code === 'mock-cost-assumptions'));
+});
 
 const invalidCases = [
   ['negative usable area', 'usableRoofAreaSqFt', '-1'], ['nonnumeric roof area', 'usableRoofAreaSqFt', 'abc'],
@@ -304,7 +321,7 @@ for (const [name, raw, location] of [['VC-1 Orem', base, orem], ['VC-2 Omaha', w
   equal(f.requests[0], f.requests[1]);
   equal(f.$('roof-tilt').value, raw.roofTiltDeg);
   equal(f.$('roof-azimuth').value, raw.roofAzimuthDeg);
-  assert(f.$('request-status').textContent.includes('not connected'));
+  assert(f.$('request-status').textContent.includes('deterministic mock'));
 });
 await test('Every invalid spec input blocks form handoff, identifies the field and preserves entries', async () => {
   const f = await fixture();

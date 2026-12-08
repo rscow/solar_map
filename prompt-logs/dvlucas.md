@@ -74,3 +74,10 @@
 
 **Summary of response:** Added a specification-only Result contract section documenting direct solar and cost success shapes, units, assumptions, warnings, and module error codes derived from the existing request and provider implementations.
 **Files changed:** spec.md, prompt-logs/dvlucas.md
+
+## 2026-12-07 20:57 (local time)
+**Prompt:**
+> Using the request contract and the result contract in spec.md, connect the form to a results area using deterministic mock data. Use the VC-1 numbers: 35 panels, 14.0 kW DC, $35,000 installation, $49,000 lifetime cost. Don't call any live providers yet. Show the assumptions and the planning-estimate notice in the results.
+
+**Summary of response:** Connected the form to a deterministic mock solar/cost handoff using VC-1 values, with assumptions and a planning-estimate notice; no live provider calls.
+**Files changed:** src/app.js, src/main.js, src/mock-estimates.js, tests/validation.js, prompt-logs/dvlucas.md
