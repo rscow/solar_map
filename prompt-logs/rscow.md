@@ -342,3 +342,10 @@
 
 **Summary of response:** Recommended creating a repository-specific design skill rather than installing a generic one, and clarified that I can create it when requested. No skill or application code was created.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-07 22:28 (local time)
+**Prompt:**
+> let's create the skill. i want the focus to be on polishing and ensuring that the design isn't generic. I want the estimated outputs to be very easy to find and the whole flow of the app to be intuitive.
+
+**Summary of response:** Created a repository-specific Copilot skill focused on a distinctive, polished Solar Map experience, an intuitive location-to-estimate flow, prominent results, accessible responsive design, and preserving the app's assumptions and behavior.
+**Files changed:** .github/skills/solar-map-design/SKILL.md, prompt-logs/rscow.md
