@@ -67,3 +67,10 @@
 
 **Summary of response:** Reviewed the 395-line specification and identified design risks around the PVWatts proxy contract, candidate recommendations, cost assumptions, validation completeness, and team-owned module boundaries. No code or specification changes were made.
 **Files changed:** prompt-logs/dvlucas.md
+
+## 2026-12-07 20:35 (local time)
+**Prompt:**
+> Read the Request contract section and the Shared Data Flow and Contracts section in spec.md. Write down the exact shape of the solar result and the cost result (field names, units, error codes) that match the request contract in src/inputs.js. Put it in a new section of spec.md called Result contract. Don't write any code yet.
+
+**Summary of response:** Added a specification-only Result contract section documenting direct solar and cost success shapes, units, assumptions, warnings, and module error codes derived from the existing request and provider implementations.
+**Files changed:** spec.md, prompt-logs/dvlucas.md

@@ -367,6 +367,80 @@ The form emits the bubbling `solar-map:request` event with `event.detail` set to
 
 Nominatim reverse lookup identifies a nearby mapped object, rather than performing an exact boundary or parcel test. Country checks are suitable for this screening prototype and cannot certify a boundary location. Exact country polygons can replace this provider check if the team later needs stricter border behavior.
 
+## Result contract
+
+The location and input module returns the validated request as `{ ok: true, request }` or as `{ ok: false, errors }`. Downstream solar and cost modules consume that `request`; they must not require or receive the original address.
+
+### Solar success result
+
+`estimateSolar(request, options)` returns the following object directly. It does not return an address or wrap the result in `ok: true`.
+
+| Field | Type and unit |
+| --- | --- |
+| `usableAreaAfterReserveSqFt` | Finite number in square feet after the 10-percent roof-area reserve |
+| `panelCount` | Nonnegative whole panel count |
+| `systemCapacityKwDc` | Finite number in kW DC from panel count multiplied by `panel.ratedPowerWattsDc` and divided by 1,000 |
+| `annualAcKwh` | Finite number in kWh/year for the entered roof tilt and azimuth |
+| `dataset` | String; `nsrdb` |
+| `modelVersion` | PVWatts V8 model-version string |
+| `weatherDataSource` | NSRDB weather-source string |
+| `solarResourceFile` | Weather-resource file string, or `null` |
+| `configuration` | Provider configuration object for the entered roof model |
+| `warnings` | Array of provider warning strings |
+| `assumptions` | Array of `{ code, message }` assumption objects |
+| `tiltOptimization` | `{ recommendedTiltDeg, azimuthDeg, candidates }`; `candidates` contains exactly `{ tiltDeg, annualAcKwh }` entries for 0, 10, 20, 30, 40, 50, and 60 degrees |
+| `azimuthOptimization` | `{ recommendedAzimuthDeg, tiltDeg, candidates }`; `candidates` contains exactly `{ azimuthDeg, tiltDeg, annualAcKwh }` entries for 0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, and 330 degrees |
+
+Candidate `annualAcKwh` values are finite numbers in kWh/year. `tiltDeg` and `azimuthDeg` are degrees; azimuth is clockwise from north. All assumptions and warnings must accompany successful presentation of the result.
+
+### Solar error result
+
+Solar modules return failures as a `SolarEstimateError` with string `code`, human-readable `message`, and no success-shaped result. The request contract and provider boundary use these codes:
+
+- `invalid-input`: A downstream module received values that do not satisfy the validated request contract.
+- `invalid_request`: The PVWatts proxy rejected a malformed or out-of-range request.
+- `roof-under-capacity`: No standard panel fits after the 10-percent reserve.
+- `system-capacity-out-of-range`: The calculated system capacity is outside PVWatts V8 limits.
+- `service-unavailable`: The browser cannot reach the PVWatts proxy or a required local service.
+- `invalid-provider-response`: The proxy or provider response omits or misstates required solar result fields.
+- `provider_timeout`: The PVWatts provider did not respond before the timeout.
+- `provider_unavailable`: PVWatts could not be reached or a required provider response could not be collected.
+- `provider_error`: PVWatts returned an upstream provider error.
+- `missing_annual_output`: PVWatts omitted annual AC production.
+- `missing_model_version`: PVWatts omitted model-version metadata.
+- `missing_weather_source`: PVWatts omitted weather-source metadata.
+- `inconsistent_provider_source`: Candidate configurations reported inconsistent source metadata.
+- `service_not_configured`: The server lacks the required PVWatts API key or service configuration.
+- `unsupported_media_type`: The proxy did not receive JSON.
+- `method_not_allowed`: The proxy was called with an unsupported HTTP method.
+
+The browser must display the provider or data-unavailable state and preserve the existing request inputs. It must not expose a server API key or present partial provider candidates as a completed estimate.
+
+### Cost success result
+
+The cost module receives the original validated request and the complete solar success result. It returns the following object directly. It does not duplicate or recalculate panel count or solar production.
+
+| Field | Type and unit |
+| --- | --- |
+| `installationCostUsd` | Finite number in U.S. dollars |
+| `lifetimeOwnershipCostUsd` | Finite number in U.S. dollars over the displayed analysis period |
+| `annualBillSavingsUsdPerYear` | Finite number in U.S. dollars per year; required only when `request.costs.electricityPriceUsdPerKwh` is present |
+| `assumptions` | Array of `{ code, message }` objects documenting cost and lifetime assumptions |
+| `warnings` | Array of cost limitation strings |
+
+When `request.costs.installationCostUsd` is present, it is the installation-cost input. Otherwise, installation cost is the system capacity in kW DC multiplied by 1,000 watts/kW and by the configured $2.50 US/watt DC planning rate. Lifetime ownership cost is installation cost plus 25 years of maintenance at $15 US/kW DC/year plus 25 percent of initial installation cost for inverter replacement. A supplied electricity price produces gross annual bill savings as `annualAcKwh × electricityPriceUsdPerKwh`; it is omitted for a missing or blank price. Costs and savings remain separate fields.
+
+### Cost error result
+
+The cost module throws a `CostEstimateError` with string `code`, human-readable `message`, and no success-shaped result. Use these codes:
+
+- `invalid-cost-input`: A cost input is negative, nonnumeric, or otherwise outside the request contract.
+- `missing-solar-result`: A required solar success field or annual AC production value was not supplied.
+- `invalid-solar-result`: The supplied solar result conflicts with the request or required units.
+- `cost-assumptions-not-configured`: A required numeric cost assumption or analysis-period value is unavailable.
+
+Cost and savings values must use U.S. dollars and the units above. Invalid cost input must produce a field-specific request validation error before provider or cost calculation work.
+
 ## Team Ownership
 
 - **Location and inputs:** Own map/address selection, coordinate resolution, roof and building inputs, and input validation. Zach will work on this section.
