@@ -335,3 +335,10 @@
 
 **Summary of response:** Explained how to add a repository-level Copilot agent skill for this app’s UI design work, what guidance it should contain, and how to verify Copilot discovers it. No skill or application code was created.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-07 22:26 (local time)
+**Prompt:**
+> can you create the skill or should i install one?
+
+**Summary of response:** Recommended creating a repository-specific design skill rather than installing a generic one, and clarified that I can create it when requested. No skill or application code was created.
+**Files changed:** prompt-logs/rscow.md
