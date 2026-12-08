@@ -321,3 +321,10 @@
 
 **Summary of response:** Added an editable default electricity price based on the 2025 EIA U.S. residential average, removed installation cost from user inputs, and kept estimated installation cost in the results. Updated contracts, documentation, and focused validation coverage.
 **Files changed:** AGENTS.md, README.md, index.html, spec.md, src/app.js, src/inputs.js, src/costs.js, src/mock-estimates.js, tests/costs.test.js, tests/validation.js, prompt-logs/rscow.md
+
+## 2026-12-07 22:19 (local time)
+**Prompt:**
+> edit the readme to be more direct and focused on what the app does, who it could be for, important clarifications, etc.
+
+**Summary of response:** Rewrote the README to lead with the app’s purpose and intended users, summarize its estimates and limitations, and keep only essential setup, privacy, and validation guidance.
+**Files changed:** README.md, prompt-logs/rscow.md
