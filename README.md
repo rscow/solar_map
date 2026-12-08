@@ -10,7 +10,7 @@ Serve the repository over HTTP with a static file server. For example, with Pyth
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open [Solar Map on localhost, port 8000](http://127.0.0.1:8000). ES modules and provider requests require HTTP; opening `index.html` directly is not supported. The static front end has no build step or API key requirement. Internet access is needed for the map library, tiles, and address lookup. If Python is not on PATH, use the full path to your installed Python executable or another static server.
+Open [Solar Map on localhost, port 8000](http://127.0.0.1:8000). ES modules and provider requests require HTTP; opening `index.html` directly is not supported. This Python static server runs only the front end; it does not serve the `/api/pvwatts` estimate function. Use `npx vercel dev` and its local URL to test solar estimates. Internet access is needed for the map library, tiles, and address lookup. If Python is not on PATH, use the full path to your installed Python executable or another static server.
 
 ## PVWatts serverless route
 

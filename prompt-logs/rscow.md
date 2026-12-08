@@ -307,3 +307,10 @@
 
 **Summary of response:** Fast-forwarded the local branch by 13 teammate commits and reviewed the new solar/cost result contract, live PVWatts and cost integration, deterministic fixture flow, and expanded tests. Ran the full local validation suites and summarized remaining live-provider and result-display gaps.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-07 22:03 (local time)
+**Prompt:**
+> when I try to test the app, i get a message that says "The solar estimate service returned invalid data. Your inputs are preserved; correct them or retry."
+
+**Summary of response:** Traced the message to a non-JSON response from the solar estimate endpoint. Improved the error to include the HTTP status and content type, documented that a static server cannot run the Vercel function, and added a regression test.
+**Files changed:** src/solar.js, tests/solar.test.js, README.md, prompt-logs/rscow.md

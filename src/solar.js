@@ -142,9 +142,13 @@ export async function estimateSolar(request, { fetchImpl = globalThis.fetch } = 
   try {
     payload = await response.json();
   } catch {
+    const status = Number.isInteger(response.status) && response.status > 0
+      ? `HTTP ${response.status}`
+      : 'unknown HTTP status';
+    const contentType = response.headers?.get?.('content-type') ?? 'unknown content type';
     throw new SolarEstimateError(
       'invalid-provider-response',
-      'The solar estimate service returned invalid data.',
+      `The solar estimate endpoint returned a non-JSON response (${status}; ${contentType}). For local testing, use "npx vercel dev"; a static file server does not run the /api/pvwatts function.`,
     );
   }
 

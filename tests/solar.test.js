@@ -160,6 +160,27 @@ test('surfaces provider errors without turning them into a solar result', async 
   );
 });
 
+test('explains when the estimate endpoint returns non-JSON data', async () => {
+  await assert.rejects(
+    estimateSolar(request(), {
+      fetchImpl: async () => ({
+        status: 404,
+        headers: { get: () => 'text/html; charset=utf-8' },
+        json: async () => {
+          throw new SyntaxError('Unexpected token <');
+        },
+      }),
+    }),
+    error => (
+      error instanceof SolarEstimateError &&
+      error.code === 'invalid-provider-response' &&
+      error.message.includes('HTTP 404') &&
+      error.message.includes('text/html') &&
+      error.message.includes('npx vercel dev')
+    ),
+  );
+});
+
 test('rejects incomplete successful provider payloads', async () => {
   await assert.rejects(
     estimateSolar(request(), {
