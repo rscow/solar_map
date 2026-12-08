@@ -132,3 +132,10 @@ At the user's direction, updated the shared browser fixture assertion to expect 
 
 **Summary of response:** Added focused tests for misspelled-street locality fallback, explicit under-capacity UI messaging, VC-2 warehouse panel/system sizing, and reserve-adjusted panel-count boundaries; reran affected tests after each change. No production code was changed; live PVWatts/NSRDB behavior remains unverified without live provider results.
 **Files changed:** tests/validation.js, tests/solar.test.js, prompt-logs/dvlucas.md
+
+## 2026-12-07 21:34 (local time)
+**Prompt:**
+> Check the full flow for: error messages that keep the user's entered values, keyboard access to every control, mobile and desktop layouts, map attribution, and clear display of assumptions and uncertainty. List the problems you find before fixing them.
+
+**Summary of response:** Reviewed the specification and application flow, reran browser validation, inspected the responsive UI and keyboard sequence, and exercised mocked provider failure and success paths. Identified the missing usable-roof-area result row and mobile ordering/readability concerns; made no implementation changes.
+**Files changed:** prompt-logs/dvlucas.md
