@@ -98,3 +98,10 @@
 
 **Summary of response:** Added configurable NSL-to-North Salt Lake city expansion, street-aware parsing for comma-separated and Utah-grid addresses, retries that preserve house and street before relaxing city context, and ranking that puts house/street agreement ahead of city/state/ZIP. Kept mismatched or unconfirmed locality results explicitly approximate, preserved the existing user edit in this log, and updated the specification and documentation. All 57 deterministic browser tests passed; a live check confirmed equivalent NSL spellings and cache reuse, while the provider did not confirm the published City Hall address and returned other-city matches labeled approximate.
 **Files changed:** src/address-search.js, src/location.js, src/app.js, src/inputs.js, config.json, tests/validation.js, spec.md, README.md, prompt-logs/zkedd.md
+
+## 2026-12-08 11:33 (local time)
+**Prompt:**
+> read through the validation section in spec.md, and explain exactly the math and process that is done to produce the results to both the orem house and nebraska warehouse. do not write any code
+
+**Summary of response:** Read the current validation cases and solar/cost implementation and explained the panel-area conversion, roof reserve, whole-panel sizing, PVWatts production process, orientation comparisons, installation cost, maintenance, inverter allowance, lifetime ownership cost, and annual savings for Orem and Omaha. Distinguished arithmetic results from provider-dependent annual energy and savings, and identified the Omaha tilt-grid mismatch and the unused annual degradation assumption. No application code was changed.
+**Files changed:** prompt-logs/zkedd.md
