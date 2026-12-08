@@ -365,3 +365,10 @@
 
 **Summary of response:** Found the app was being served by a static server, refreshed the linked Vercel Development environment cache, and started Vercel Dev. Verified the browser app loads and the API route returns JSON for its method and validation responses without making live PVWatts requests.
 **Files changed:** .vercel/.env.development.local, .vercel/project.json, prompt-logs/rscow.md
+
+## 2026-12-07 22:53 (local time)
+**Prompt:**
+> how can i have the api function on the static server
+
+**Summary of response:** Explained that a static file server cannot execute the Vercel API function, and outlined the local Vercel Dev, Vercel deployment, or separate backend/proxy options while keeping the API key server-side.
+**Files changed:** prompt-logs/rscow.md
