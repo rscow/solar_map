@@ -125,3 +125,10 @@ At the user's direction, updated the shared browser fixture assertion to expect 
 
 **Summary of response:** Ran the browser suite (59 passed) and all Node module tests (30 passed) using a temporary checksum-verified official Node.js runtime. Audited VC-1, VC-2, and every Negative and Breakage subsection, distinguishing mocked/automated coverage from live-provider verification and remaining coverage gaps; no implementation changes were made.
 **Files changed:** prompt-logs/dvlucas.md
+
+## 2026-12-07 21:30 (local time)
+**Prompt:**
+> Fix the failing items one at a time. After each fix, rerun the affected tests.
+
+**Summary of response:** Added focused tests for misspelled-street locality fallback, explicit under-capacity UI messaging, VC-2 warehouse panel/system sizing, and reserve-adjusted panel-count boundaries; reran affected tests after each change. No production code was changed; live PVWatts/NSRDB behavior remains unverified without live provider results.
+**Files changed:** tests/validation.js, tests/solar.test.js, prompt-logs/dvlucas.md

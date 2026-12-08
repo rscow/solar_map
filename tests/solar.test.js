@@ -75,6 +75,36 @@ test('sizes the Orem system using the roof reserve and panel defaults', () => {
   assert.equal(result.usableAreaAfterReserveSqFt, 630);
 });
 
+test('VC-2 warehouse sizing follows the reserve and default panel area', () => {
+  const result = sizeSolarSystem(request({
+    building: {
+      usableRoofAreaSqFt: 3_000,
+      roofTiltDeg: 2.5,
+      roofAzimuthDeg: 180,
+      shading: 'light',
+    },
+  }));
+
+  assert.equal(result.panelCount, 150);
+  assert.equal(result.systemCapacityKwDc, 60);
+  assert.equal(result.usableAreaAfterReserveSqFt, 2_700);
+});
+
+test('Panel counts change only when reserve-adjusted area reaches another panel', () => {
+  const withRoofArea = usableRoofAreaSqFt => sizeSolarSystem(request({
+    building: {
+      usableRoofAreaSqFt,
+      roofTiltDeg: 2.5,
+      roofAzimuthDeg: 180,
+      shading: 'light',
+    },
+  })).panelCount;
+
+  assert.equal(withRoofArea(3_000), 150);
+  assert.equal(withRoofArea(3_002), 150);
+  assert.equal(withRoofArea(3_003), 151);
+});
+
 test('rejects a system that cannot meet the PVWatts minimum capacity', () => {
   assert.throws(
     () => sizeSolarSystem(request({

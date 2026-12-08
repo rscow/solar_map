@@ -199,6 +199,20 @@ await test('Addresses without commas can fall back to the locality after a stree
   equal(f.queries, ['123 Main St Orem UT', '123 Main St, UT', 'Main St, Orem UT', 'Main St, UT', 'Orem UT']);
   equal(matches[0].matchType, 'close');
 });
+await test('A misspelled street can fall back to its locality only as an approximate match', async () => {
+  const f = scriptedSearch([[], [], [], [], [providerPlace(orem)]]);
+  const matches = await f.provider.search('123 Mian St, Orem, UT');
+  equal(f.queries, [
+    '123 Mian St, Orem, UT',
+    '123 Mian St, UT',
+    'Mian St, Orem, UT',
+    'Mian St, UT',
+    'Orem, UT',
+  ]);
+  equal(matches.length, 1);
+  equal(matches[0].matchType, 'close');
+  equal(matches[0].label, orem.label);
+});
 await test('Full-query street or different-house results are marked approximate', async () => {
   for (const place of [mainStreet, { ...mainStreet, address: { ...mainStreet.address, house_number: '125' } }]) {
     const f = scriptedSearch([[place], [], [], [], []]);
@@ -347,6 +361,17 @@ await test('Every invalid spec input blocks form handoff, identifies the field a
     if (!['buildingType', 'shading', 'panelOption'].includes(field)) equal(f.$(ids[field]).value, value);
     if (field !== 'roofTiltDeg') equal(f.$('roof-tilt').value, base.roofTiltDeg);
   }
+});
+await test('An under-capacity roof shows a no-panel warning and does not hand off an estimate', async () => {
+  const f = await fixture();
+  await f.choose();
+  f.fill({ ...base, usableRoofAreaSqFt: '10' });
+  f.submit('estimate-form');
+  equal(f.requests.length, 0);
+  assert(f.$('roof-area-error').textContent.includes('No panel fits'));
+  equal(f.$('roof-area').value, '10');
+  assert(f.$('solar-result').hidden);
+  equal(f.$('solar-result').textContent, '');
 });
 await test('Blank address and edited location invalidate handoff and pending lookup responses', async () => {
   let resolveSearch;
