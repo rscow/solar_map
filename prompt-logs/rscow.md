@@ -300,3 +300,10 @@
 
 **Summary of response:** Implemented a 12-candidate azimuth comparison after the seven-candidate tilt search and added visible disclosure that physical roof suitability is not assessed. Kept cost estimates with Dallin’s module and documented that public deployment must remain protected until application-wide rate limiting is configured.
 **Files changed:** api/pvwatts.js, src/solar.js, src/main.js, tests/pvwatts.test.js, tests/solar.test.js, spec.md, README.md, prompt-logs/rscow.md
+
+## 2026-12-07 21:55 (local time)
+**Prompt:**
+> pull the most recent changes to github and summarize them for me
+
+**Summary of response:** Fast-forwarded the local branch by 13 teammate commits and reviewed the new solar/cost result contract, live PVWatts and cost integration, deterministic fixture flow, and expanded tests. Ran the full local validation suites and summarized remaining live-provider and result-display gaps.
+**Files changed:** prompt-logs/rscow.md
