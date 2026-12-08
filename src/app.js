@@ -19,7 +19,7 @@ export function mountLocationInputs({ provider, mapFactory, config, root = docum
     root.querySelectorAll('[aria-invalid]').forEach(element => element.removeAttribute('aria-invalid'));
   }
   function invalidateRequest() {
-    $('request-status').textContent = 'Inputs changed. Prepare estimate again for deterministic mock results.';
+    $('request-status').textContent = 'Inputs changed. Prepare estimate again to calculate with the updated values.';
     $('estimate-form').dispatchEvent(new CustomEvent('solar-map:request-invalidated', { bubbles: true }));
   }
   function clearSelection(message = 'Location changed. Find and select an address or verify your coordinates.') {
@@ -126,7 +126,7 @@ export function mountLocationInputs({ provider, mapFactory, config, root = docum
       $(first === 'location' ? 'address' : fieldIds[first])?.focus();
       return;
     }
-    $('request-status').textContent = 'Inputs are ready. A deterministic mock planning estimate is ready to prepare.';
+    $('request-status').textContent = 'Inputs are ready. Preparing a PVWatts/NSRDB planning estimate.';
     if (outcome.request.assumptions.some(item => item.code === 'south-facing-roof')) $('request-status').textContent += ' Unknown roof azimuth is assumed south-facing at 180 degrees clockwise from north.';
     if (outcome.request.assumptions.some(item => item.code === 'approximate-location')) $('request-status').textContent += ' The selected close match is an approximate location; verify the roof location on the map.';
     const request = structuredClone(outcome.request);

@@ -333,7 +333,7 @@ for (const [name, raw, location] of [['VC-1 Orem', base, orem], ['VC-2 Omaha', w
   equal(f.requests[0], f.requests[1]);
   equal(f.$('roof-tilt').value, raw.roofTiltDeg);
   equal(f.$('roof-azimuth').value, raw.roofAzimuthDeg);
-  assert(f.$('request-status').textContent.includes('deterministic mock'));
+  assert(f.$('request-status').textContent.includes('PVWatts/NSRDB'));
 });
 await test('Every invalid spec input blocks form handoff, identifies the field and preserves entries', async () => {
   const f = await fixture();
