@@ -372,3 +372,10 @@
 
 **Summary of response:** Explained that a static file server cannot execute the Vercel API function, and outlined the local Vercel Dev, Vercel deployment, or separate backend/proxy options while keeping the API key server-side.
 **Files changed:** prompt-logs/rscow.md
+
+## 2026-12-07 23:11 (local time)
+**Prompt:**
+> using the skill, make it more clear that the user can select a location on the map or input an address, and that both will work individually. additionally, add a short description of what roof azimuth means, so that anyone could use this app intuitively
+
+**Summary of response:** Clarified that either an address result or a map point can be used independently, including while the map loads or is unavailable. Added a plain-language roof-azimuth explanation with compass examples and retained the existing estimate behavior.
+**Files changed:** index.html, src/app.js, prompt-logs/rscow.md

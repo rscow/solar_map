@@ -20,6 +20,7 @@
       <div class="intro"><p class="eyebrow">ROOFTOP SOLAR SCREENING</p><h1>See what's possible on your roof.</h1><p>Choose a U.S. location, add a few roof details, and explore a solar estimate.</p></div>
       <section aria-labelledby="location-heading">
         <h2 id="location-heading"><span class="step-number" aria-hidden="true">01</span> Location</h2>
+        <p class="hint">Use either option by itself: enter an address and select a match, or click the map to choose a point.</p>
         <form id="search-form" novalidate autocomplete="off">
           <label for="address">U.S. address or place</label>
           <div class="search-row"><input id="address" name="address" type="search" placeholder="Street address, city, state" aria-describedby="address-error search-note"><button id="search-button" type="submit">Find</button></div>
@@ -50,8 +51,9 @@
           <input id="roof-area" name="usableRoofAreaSqFt" type="text" inputmode="decimal" placeholder="Enter usable area" aria-describedby="roof-area-hint roof-area-error"><p id="roof-area-hint" class="hint">Exclude setbacks, obstructions, and unusable areas. A further 10 percent area reserve applies.</p><p id="roof-area-error" class="field-error"></p>
           <div class="field-pair">
             <div><label for="roof-tilt">Roof tilt (degrees)</label><input id="roof-tilt" name="roofTiltDeg" type="text" inputmode="decimal" placeholder="Enter tilt" aria-describedby="roof-tilt-hint roof-tilt-error"><p id="roof-tilt-hint" class="hint">Between 0 degrees (flat) and 90 degrees.</p><p id="roof-tilt-error" class="field-error"></p></div>
-            <div><label for="roof-azimuth">Roof azimuth (degrees)</label><input id="roof-azimuth" name="roofAzimuthDeg" type="text" inputmode="decimal" placeholder="Unknown" aria-describedby="roof-azimuth-hint roof-azimuth-error"><p id="roof-azimuth-hint" class="hint">Clockwise from north, from 0 degrees to 360 degrees. Leave blank to assume south at 180 degrees.</p><p id="roof-azimuth-error" class="field-error"></p></div>
+            <div><label for="roof-azimuth">Roof azimuth (degrees)</label><input id="roof-azimuth" name="roofAzimuthDeg" type="text" inputmode="decimal" placeholder="Unknown" aria-describedby="roof-azimuth-hint roof-azimuth-error"></div>
           </div>
+          <p id="roof-azimuth-hint" class="hint">Azimuth is the compass direction your roof faces, measured clockwise from north: 0 degrees is north, 90 is east, 180 is south, and 270 is west. Leave blank to assume south (180 degrees).</p><p id="roof-azimuth-error" class="field-error"></p>
           <label for="shading">Approximate shading</label>
           <select id="shading" name="shading" aria-describedby="shading-error"><option value="">Choose shading level</option><option value="none">None</option><option value="light">Light</option><option value="medium">Medium</option><option value="heavy">Heavy</option></select><p id="shading-error" class="field-error"></p>
         </section>
@@ -70,7 +72,7 @@
       </form>
     </aside>
     <section class="map-panel" aria-label="Location map and selection">
-      <div class="map-heading"><div><p class="eyebrow">STEP 01 · YOUR LOCATION</p><h2>Pinpoint your place.</h2></div><span class="map-caption">Select a roof location on the map</span></div>
+      <div class="map-heading"><div><p class="eyebrow">STEP 01 · YOUR LOCATION</p><h2>Pinpoint your place.</h2></div><span class="map-caption">Or search for an address in Location</span></div>
       <div id="map" aria-label="Interactive location map"></div>
       <div id="map-message" class="map-message" role="status">Loading the map…</div>
       <button id="retry-map" class="secondary retry-map" type="button" hidden>Retry map</button>

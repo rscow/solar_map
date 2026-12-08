@@ -141,15 +141,15 @@ export function mountLocationInputs({ provider, mapFactory, config, root = docum
     if (mapLoading) return;
     mapLoading = true;
     $('retry-map').hidden = true;
-    $('map-message').textContent = 'Loading the map…';
+    $('map-message').textContent = 'Loading the map… You can search for an address in Location instead.';
     map?.destroy();
     map = null;
     const onError = () => {
-      $('map-message').textContent = 'The map is unavailable. Retry the map, search an address, or use coordinates; your inputs are preserved.';
+      $('map-message').textContent = 'The map is unavailable. Search and select an address instead, or enter coordinates; your inputs are preserved.';
       $('retry-map').hidden = false;
     };
     try {
-      map = await mapFactory(config, { onPoint: selectPoint, onError, onReady: () => { $('map-message').textContent = 'Click the map to select a U.S. location, or use the address and coordinate fields.'; } });
+      map = await mapFactory(config, { onPoint: selectPoint, onError, onReady: () => { $('map-message').textContent = 'Choose either: search for an address, enter coordinates, or click the map. No need to use more than one.'; } });
       if (selected) map.setSelection(selected);
     } catch { onError(); }
     finally { mapLoading = false; }
