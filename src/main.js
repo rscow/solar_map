@@ -1,7 +1,7 @@
 import { mountLocationInputs } from './app.js';
 import { createLocationProvider } from './location.js';
 import { createMap } from './map.js';
-import { estimateMockCost } from './mock-estimates.js';
+import { CostEstimateError, estimateCosts } from './costs.js';
 import { estimateSolar, SolarEstimateError } from './solar.js';
 
 try {
@@ -78,7 +78,7 @@ try {
 
     const note = document.createElement('p');
     note.className = 'hint solar-result-note';
-    note.textContent = 'PVWatts/NSRDB planning estimate. Annual production uses the entered roof orientation. Tilt candidates are compared facing south; azimuth candidates are then compared at the recommended tilt. Physical roof, structural, and mounting suitability are not assessed; ask a qualified installer to verify the recommended configuration.';
+    note.textContent = 'PVWatts/NSRDB planning estimate with an uncertainty notice. Results are not production guarantees, engineering designs, or installer quotes. Annual production uses the entered roof orientation. Tilt candidates are compared facing south; azimuth candidates are then compared at the recommended tilt. Physical roof, structural, and mounting suitability are not assessed; ask a qualified installer to verify the recommended configuration.';
     const tiltComparison = document.createElement('details');
     const tiltSummary = document.createElement('summary');
     tiltSummary.textContent = 'Tilt comparison (annual AC production)';
@@ -136,7 +136,7 @@ try {
       estimateSolar(request)
         .then(solarEstimate => {
           if (currentGeneration !== generation) return;
-          const costEstimate = estimateMockCost(request, solarEstimate);
+          const costEstimate = estimateCosts(request, solarEstimate);
           renderSolarResult(solarEstimate, costEstimate, request);
           status.textContent = 'Solar planning estimate ready. Physical roof suitability is not assessed; costs remain planning estimates, not quotes.';
         })
@@ -144,7 +144,7 @@ try {
           if (currentGeneration !== generation) return;
           result.replaceChildren();
           result.hidden = true;
-          if (error instanceof SolarEstimateError) {
+          if (error instanceof SolarEstimateError || error instanceof CostEstimateError) {
             status.textContent = `${error.message} Your inputs are preserved; correct them or retry.`;
           } else {
             console.error('Unexpected solar-estimate failure.', error);

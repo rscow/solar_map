@@ -1,7 +1,8 @@
 import { buildEstimateRequest, DEFAULTS, InputError, parseCoordinates } from '../src/inputs.js';
 import { createLocationProvider } from '../src/location.js';
 import { mountLocationInputs } from '../src/app.js';
-import { estimateMockCost, estimateMockSolar } from '../src/mock-estimates.js';
+import { estimateMockSolar } from '../src/mock-estimates.js';
+import { estimateCosts } from '../src/costs.js';
 
 let passed = 0;
 let failed = 0;
@@ -40,7 +41,7 @@ await test('VC-1 deterministic mock solar and cost results match the result cont
   const outcome = buildEstimateRequest(base, orem);
   assert(outcome.ok);
   const solar = estimateMockSolar(outcome.request);
-  const cost = estimateMockCost(outcome.request, solar);
+  const cost = estimateCosts(outcome.request, solar);
   equal(solar.panelCount, 35);
   equal(solar.systemCapacityKwDc, 14);
   equal(cost.installationCostUsd, 35_000);
@@ -50,7 +51,18 @@ await test('VC-1 deterministic mock solar and cost results match the result cont
   equal(cost.annualBillSavingsUsdPerYear, solar.annualAcKwh * 0.15);
   assert(solar.assumptions.some(item => item.code === 'deterministic-mock'));
   assert(solar.warnings.some(item => item.includes('no live PVWatts')));
-  assert(cost.assumptions.some(item => item.code === 'mock-cost-assumptions'));
+  assert(cost.assumptions.some(item => item.code === 'cost-model'));
+});
+await test('VC-2 cost result reproduces 150,000 US dollar installation and 210,000 US dollar lifetime cost', () => {
+  const outcome = buildEstimateRequest(warehouse, omaha);
+  assert(outcome.ok);
+  const cost = estimateCosts(outcome.request, {
+    systemCapacityKwDc: 60,
+    annualAcKwh: 90_000,
+  });
+  equal(cost.installationCostUsd, 150_000);
+  equal(cost.lifetimeOwnershipCostUsd, 210_000);
+  equal(cost.annualBillSavingsUsdPerYear, 13_500);
 });
 
 const invalidCases = [

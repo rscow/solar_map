@@ -88,3 +88,10 @@
 
 **Summary of response:** Verified the existing PVWatts proxy and solar module against the specification, reviewed mocked test coverage, added invalid-upstream-JSON and tied-azimuth tests, and switched the form handoff from the mock solar module to the live provider-boundary module. No cost calculation module was implemented.
 **Files changed:** src/main.js, tests/pvwatts.test.js, tests/solar.test.js, prompt-logs/dvlucas.md
+
+## 2026-12-07 21:05 (local time)
+**Prompt:**
+> Build the cost module and the results display described in the Cost and Outputs sections of spec.md: installation cost at $2.50 US per watt DC unless the user supplies one, lifetime ownership cost with $15 per kW DC per year maintenance and inverter replacement at 25 percent of installation cost over 25 years, and optional gross annual savings. Label every number with units and show the assumptions and uncertainty notice. Add tests that reproduce the VC-1 and VC-2 cost numbers.
+
+**Summary of response:** Added a cost contract module and wired it into the live solar results display, including VC-1 and VC-2 cost regression tests and visible assumptions and uncertainty.
+**Files changed:** src/costs.js, src/main.js, tests/costs.test.js, tests/validation.js, prompt-logs/dvlucas.md
