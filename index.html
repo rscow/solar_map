@@ -56,7 +56,7 @@
           <select id="shading" name="shading" aria-describedby="shading-error"><option value="">Choose shading level</option><option value="none">None</option><option value="light">Light</option><option value="medium">Medium</option><option value="heavy">Heavy</option></select><p id="shading-error" class="field-error"></p>
         </section>
         <section aria-labelledby="system-heading">
-          <h2 id="system-heading">Panel &amp; optional costs</h2>
+          <h2 id="system-heading">Panel and electricity price</h2>
           <label for="panel-option">Panel option</label>
           <select id="panel-option" name="panelOption" aria-describedby="panel-option-error"><option value="typical">Typical panel</option><option value="custom">Custom panel specifications</option></select><p id="panel-option-error" class="field-error"></p>
           <p class="hint">Typical panel: 400 watts DC, 65.4 inches × 39.4 inches. Optional overrides below use these defaults when blank.</p>
@@ -64,8 +64,7 @@
             <div><label for="panel-power">Panel rating (watts DC)</label><input id="panel-power" name="ratedPowerWattsDc" type="text" inputmode="decimal" placeholder="Default: 400 watts DC" aria-describedby="panel-power-error"><p id="panel-power-error" class="field-error"></p></div>
             <div><label for="panel-area">Panel area (square feet)</label><input id="panel-area" name="panelAreaSqFt" type="text" inputmode="decimal" placeholder="Default: 17.894 square feet" aria-describedby="panel-area-error"><p id="panel-area-error" class="field-error"></p></div>
           </div>
-          <label for="electricity-price">Electricity price (U.S. dollars/kWh, optional)</label><input id="electricity-price" name="electricityPriceUsdPerKwh" type="text" inputmode="decimal" placeholder="Leave blank to omit bill savings" aria-describedby="electricity-price-error"><p id="electricity-price-error" class="field-error"></p>
-          <label for="installation-cost">Installation cost (U.S. dollars, optional)</label><input id="installation-cost" name="installationCostUsd" type="text" inputmode="decimal" placeholder="Leave blank to use future cost estimates" aria-describedby="installation-cost-error"><p id="installation-cost-error" class="field-error"></p>
+          <label for="electricity-price">Electricity price (U.S. dollars per kWh)</label><input id="electricity-price" name="electricityPriceUsdPerKwh" type="text" inputmode="decimal" aria-describedby="electricity-price-hint electricity-price-error"><p id="electricity-price-hint" class="hint">Prefilled at $0.1723 US/kWh, the EIA's 2025 U.S. residential average. Edit it to match your utility rate, or clear it to omit savings.</p><p id="electricity-price-error" class="field-error"></p>
         </section>
         <div class="submit-area"><p id="input-error-summary" class="field-error" role="alert"></p><button id="estimate-button" class="primary" type="submit">Prepare estimate</button><p class="hint">Planning estimates only. Not an engineering design or installer quote.</p></div>
       </form>

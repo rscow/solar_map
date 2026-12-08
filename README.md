@@ -21,11 +21,11 @@ For local function testing, add `PVWATTS_API_KEY` to the linked Vercel project's
 ## Current scope
 
 - Address search with explicit result confirmation, close-match suggestions when a full address cannot be found, a clickable map, and keyboard-accessible coordinate entry.
-- U.S. country checks, unit-labeled building/roof/panel inputs, and optional cost inputs.
+- U.S. country checks, unit-labeled building/roof/panel inputs, and a prefilled, editable electricity price.
 - Field-specific validation, a roof-capacity guard, retryable provider errors, and preserved inputs.
 - Validated requests for Russell's solar module and Dallin's cost/results module. The request and error contracts are documented in `spec.md`.
 
-The app calculates panel count and system size, requests a PVWatts TMY point estimate for the entered roof configuration, compares seven candidate panel tilts at a fixed south-facing azimuth, then compares twelve candidate panel azimuths at the recommended tilt. Results explicitly state that physical roof, structural, and mounting-hardware suitability are not assessed. Installation/lifetime costs and bill savings remain assigned to Dallin's cost/results module. Map or search failure never substitutes a location.
+The app calculates panel count and system size, requests a PVWatts TMY point estimate for the entered roof configuration, compares seven candidate panel tilts at a fixed south-facing azimuth, then compares twelve candidate panel azimuths at the recommended tilt. It pre-fills an editable electricity price with the EIA 2025 U.S. residential average ($0.1723 US/kWh); installation cost is calculated and shown in results, not entered by the user. Costs and savings remain owned by Dallin's cost/results module. Results explicitly state that physical roof, structural, and mounting-hardware suitability are not assessed. Map or search failure never substitutes a location.
 
 ## Integrate
 

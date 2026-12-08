@@ -22,7 +22,7 @@ The app is a planning and screening tool. It does not provide exact production f
 
 The main screen has a map that occupies most of the page.
 
-- A left-side panel contains address or map-point selection, roof inputs, optional cost inputs, and the estimate button.
+- A left-side panel contains address or map-point selection, roof inputs, the prefilled electricity-price input, and the estimate button.
 - The map shows the selected location.
 - The results area presents a breakdown, major assumptions, and an overall uncertainty notice.
 - Loading, address-not-found, no-irradiance-data, invalid-input, and map-provider-error states are shown with plain-language messages.
@@ -62,8 +62,7 @@ The user excludes unusable areas and setbacks from usable roof area.
 - Panel model or panel option
 - Optional panel rated power in watts DC
 - Optional panel area in square feet
-- Optional electricity price in U.S. dollars per kWh
-- Optional installation-cost estimate in U.S. dollars
+- Electricity price in U.S. dollars per kWh, prefilled with the latest complete U.S. residential annual average and editable to match the user's utility rate. Clearing the field omits bill-savings output.
 
 All primary inputs are labeled with units. Unknown building values use documented typical assumptions.
 
@@ -99,7 +98,7 @@ All primary inputs are labeled with units. Unknown building values use documente
 
 ## Cost
 
-- Estimate installation cost using a user-provided value or a U.S.-regional typical cost-per-watt DC assumption.
+- Estimate installation cost as system size in watts DC multiplied by a U.S. typical cost-per-watt DC assumption. Installation cost is a result, not a user input.
 - Estimate lifetime ownership cost as installation cost plus maintenance and inverter replacement assumptions over a configured service life.
 - When an electricity price is provided, estimate annual electricity-bill savings by multiplying the annual AC production point estimate by that price. Assume each generated kWh offsets one purchased kWh, and show one gross estimate in U.S. dollars per year. Omit this output if no electricity price is provided.
 - Treat savings as a gross estimate, not a guaranteed bill reduction; exclude fixed charges, time-of-use pricing, export compensation, financing, incentives, and taxes.
@@ -110,6 +109,7 @@ All primary inputs are labeled with units. Unknown building values use documente
 
 - Standard PVWatts V8 system-loss assumption: 14 percent total, including the model's default shading component
 - The selected `none`, `light`, `medium`, or `heavy` shading label is disclosed but is not mapped to an additional loss factor
+- Prefill electricity price with $0.1723 US/kWh, based on the U.S. residential average of 17.23 cents/kWh for 2025 reported in the [EIA Electric Power Annual, Table 2.10](https://www.eia.gov/electricity/annual/table.php?t=epa_02_10.html). This national average is editable and may differ from the selected location's actual utility rate.
 - Analysis period: 25 years
 - Panel degradation: 0.5 percent per year
 - U.S.-dollar costs are planning estimates and may not reflect local labor or permit rates
@@ -337,7 +337,7 @@ All primary inputs are labeled with units. Unknown building values use documente
 
 Zach approved the initial stack and request contract on December 5, 2026. The app uses plain HTML, CSS, and JavaScript modules, Leaflet (version 1.9.4), OpenStreetMap tiles, and Nominatim for manual address searches and reverse lookup. Provider URLs are configured in `config.json`. This is a local, single-user student prototype; public deployment requires a provider plan or a proxy enforcing application-wide usage limits. Public Nominatim requests are serialized, spaced by at least 1.1 seconds, and cached only in page memory; address autocomplete and persistent address history are not implemented. Searches and map selections send the entered address or coordinates to the configured provider. Attribution is displayed on the map.
 
-Only Zach's module is implemented at this stage. Preparing an estimate validates inputs and emits a request; it does not return solar generation, panel counts, recommendations, or financial results. The interface explains that solar and cost modules are not connected. Full production/cost validation remains pending those modules.
+In the initial location/input stage, preparing an estimate only validated inputs and emitted a request. The current app also connects the solar and cost modules described in the Result contract; deterministic checks and live-provider verification are tracked separately.
 
 ### Request contract
 
@@ -357,8 +357,7 @@ The `request` contains these fields:
 | `panel.option` | `typical` or `custom`, a descriptive selection. Numerical overrides apply to either option. |
 | `panel.ratedPowerWattsDc` | Positive rating in watts DC; blank uses 400 watts DC. |
 | `panel.areaSqFt` | Positive panel area in square feet; blank uses the unrounded conversion of 65.4 inches × 39.4 inches to square feet (approximately 17.894 square feet). |
-| `costs.electricityPriceUsdPerKwh` | Optional nonnegative price in U.S. dollars per kWh. Omitted when blank; zero is retained. |
-| `costs.installationCostUsd` | Optional nonnegative installation cost in U.S. dollars. Omitted when blank; zero is retained. |
+| `costs.electricityPriceUsdPerKwh` | Optional nonnegative price in U.S. dollars per kWh. The form prefills the EIA 2025 U.S. residential average of $0.1723 US/kWh; the user may edit or clear it. A blank value is omitted; zero is retained. |
 | `assumptions` | Array of `{ code, message }` entries disclosing applied input defaults. |
 
 Defaults and the roof reserve are centralized in `DEFAULTS` in `src/inputs.js`, following this spec. Building type, roof area, tilt, and shading must be entered because no typical values for them are defined. A roof unable to hold even one panel after the reserve is rejected by an input capacity guard; panel count and system-size calculations remain the solar module's responsibility.
@@ -428,18 +427,18 @@ The cost module receives the original validated request and the complete solar s
 | `assumptions` | Array of `{ code, message }` objects documenting cost and lifetime assumptions |
 | `warnings` | Array of cost limitation strings |
 
-When `request.costs.installationCostUsd` is present, it is the installation-cost input. Otherwise, installation cost is the system capacity in kW DC multiplied by 1,000 watts/kW and by the configured $2.50 US/watt DC planning rate. Lifetime ownership cost is installation cost plus 25 years of maintenance at $15 US/kW DC/year plus 25 percent of initial installation cost for inverter replacement. A supplied electricity price produces gross annual bill savings as `annualAcKwh × electricityPriceUsdPerKwh`; it is omitted for a missing or blank price. Costs and savings remain separate fields.
+Installation cost is calculated as system capacity in kW DC multiplied by 1,000 watts/kW and by the configured $2.50 US/watt DC planning rate; it is not supplied in the request. Lifetime ownership cost is installation cost plus 25 years of maintenance at $15 US/kW DC/year plus 25 percent of initial installation cost for inverter replacement. A supplied electricity price produces gross annual bill savings as `annualAcKwh × electricityPriceUsdPerKwh`; it is omitted for a missing or blank price. Costs and savings remain separate fields.
 
 ### Cost error result
 
 The cost module throws a `CostEstimateError` with string `code`, human-readable `message`, and no success-shaped result. Use these codes:
 
-- `invalid-cost-input`: A cost input is negative, nonnumeric, or otherwise outside the request contract.
+- `invalid-cost-input`: The electricity price is negative, nonnumeric, or otherwise outside the request contract.
 - `missing-solar-result`: A required solar success field or annual AC production value was not supplied.
 - `invalid-solar-result`: The supplied solar result conflicts with the request or required units.
 - `cost-assumptions-not-configured`: A required numeric cost assumption or analysis-period value is unavailable.
 
-Cost and savings values must use U.S. dollars and the units above. Invalid cost input must produce a field-specific request validation error before provider or cost calculation work.
+Cost and savings values must use U.S. dollars and the units above. Invalid electricity-price input must produce a field-specific request validation error before provider or cost calculation work.
 
 ## Team Ownership
 
@@ -452,9 +451,9 @@ Cost and savings values must use U.S. dollars and the units above. Invalid cost 
 
 The application flow is: location and inputs → solar estimate → cost estimate → results. Agree on shared request, result, and error contracts before implementing modules in parallel.
 
-- Resolve an address or map selection to validated coordinates before sending it to the solar estimator. Pass roof, building, panel, and optional cost inputs with explicit units.
+- Resolve an address or map selection to validated coordinates before sending it to the solar estimator. Pass roof, building, panel, and optional electricity-price inputs with explicit units; installation cost is calculated by the cost module.
 - The solar estimate returns panel count, system size, one annual AC production estimate from NSRDB TMY, recommended tilt and azimuth when supported, PVWatts version, weather source, assumptions, and warnings.
-- The cost estimate consumes the solar result and optional electricity price and installation cost. It returns installation cost, lifetime ownership cost, and—when a price is provided—one annual bill-savings estimate. Keep savings separate from costs.
+- The cost estimate consumes the solar result and optional electricity price. It calculates installation cost, lifetime ownership cost, and—when a price is provided—one annual bill-savings estimate. Keep savings separate from costs.
 - Represent invalid input, address lookup, map-provider, and irradiance-data failures explicitly. Preserve user inputs and do not return a success-shaped estimate when required data is unavailable.
 - Use the units and defaults in this specification at module boundaries. Do not duplicate or silently alter assumptions across modules; return the assumptions used with each estimate.
 

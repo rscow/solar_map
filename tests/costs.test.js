@@ -37,27 +37,27 @@ test('VC-2 reproduces the 150,000 US dollar installation and 210,000 US dollar l
   assert.equal(result.annualBillSavingsUsdPerYear, 13_500);
 });
 
-test('uses a supplied installation cost and omits savings without a price', () => {
-  const supplied = estimateCosts(
-    request({ installationCostUsd: 40_000 }),
+test('uses the default installation estimate and omits savings without a price', () => {
+  const result = estimateCosts(
+    request(),
     solarResult(14, 18_000),
   );
 
-  assert.equal(supplied.installationCostUsd, 40_000);
+  assert.equal(result.installationCostUsd, 35_000);
   assert.equal(
-    supplied.lifetimeOwnershipCostUsd,
-    40_000 + (25 * 14 * COST_ASSUMPTIONS.maintenanceUsdPerKwDcPerYear) + (40_000 * 0.25),
+    result.lifetimeOwnershipCostUsd,
+    35_000 + (25 * 14 * COST_ASSUMPTIONS.maintenanceUsdPerKwDcPerYear) + (35_000 * 0.25),
   );
-  assert.equal(Object.hasOwn(supplied, 'annualBillSavingsUsdPerYear'), false);
+  assert.equal(Object.hasOwn(result, 'annualBillSavingsUsdPerYear'), false);
 });
 
-test('retains zero installation cost and zero electricity price when supplied', () => {
+test('retains a zero electricity price while calculating installation cost', () => {
   const result = estimateCosts(
-    request({ installationCostUsd: 0, electricityPriceUsdPerKwh: 0 }),
+    request({ electricityPriceUsdPerKwh: 0 }),
     solarResult(14, 18_000),
   );
 
-  assert.equal(result.installationCostUsd, 0);
-  assert.equal(result.lifetimeOwnershipCostUsd, 25 * 14 * 15);
+  assert.equal(result.installationCostUsd, 35_000);
+  assert.equal(result.lifetimeOwnershipCostUsd, 49_000);
   assert.equal(result.annualBillSavingsUsdPerYear, 0);
 });

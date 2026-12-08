@@ -1,14 +1,18 @@
-import { buildEstimateRequest, InputError, parseCoordinates } from './inputs.js';
+import { buildEstimateRequest, DEFAULTS, InputError, parseCoordinates } from './inputs.js';
 
 const fieldIds = {
   buildingType: 'building-type', usableRoofAreaSqFt: 'roof-area', roofTiltDeg: 'roof-tilt', roofAzimuthDeg: 'roof-azimuth',
   shading: 'shading', panelOption: 'panel-option', ratedPowerWattsDc: 'panel-power', panelAreaSqFt: 'panel-area',
-  electricityPriceUsdPerKwh: 'electricity-price', installationCostUsd: 'installation-cost',
+  electricityPriceUsdPerKwh: 'electricity-price',
 };
 
 // Dependencies can be replaced with deterministic fixtures in tests.
 export function mountLocationInputs({ provider, mapFactory, config, root = document, onRequest = () => {} }) {
   const $ = id => root.getElementById(id);
+  const electricityPrice = $('electricity-price');
+  if (!electricityPrice.value.trim()) {
+    electricityPrice.value = String(DEFAULTS.electricityPriceUsdPerKwh);
+  }
   let selected = null;
   let generation = 0;
   let lookupPending = false;

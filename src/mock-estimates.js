@@ -1,4 +1,5 @@
 import { DEFAULTS } from './inputs.js';
+import { COST_ASSUMPTIONS } from './costs.js';
 
 const MOCK_ANNUAL_AC_KWH_PER_KW_DC = 1_285.7142857142858;
 
@@ -92,11 +93,16 @@ export function estimateMockCost(request, solarResult) {
     throw error;
   }
 
-  const installationCostUsd = request.costs.installationCostUsd ??
-    solarResult.systemCapacityKwDc * 1_000 * 2.50;
+  const installationCostUsd =
+    solarResult.systemCapacityKwDc *
+    1_000 *
+    COST_ASSUMPTIONS.installationUsdPerWattDc;
   const maintenanceCostUsd =
-    25 * solarResult.systemCapacityKwDc * 15;
-  const inverterReplacementCostUsd = installationCostUsd * 0.25;
+    COST_ASSUMPTIONS.analysisPeriodYears *
+    solarResult.systemCapacityKwDc *
+    COST_ASSUMPTIONS.maintenanceUsdPerKwDcPerYear;
+  const inverterReplacementCostUsd =
+    installationCostUsd * COST_ASSUMPTIONS.inverterReplacementFraction;
   const lifetimeOwnershipCostUsd =
     installationCostUsd + maintenanceCostUsd + inverterReplacementCostUsd;
 
@@ -110,7 +116,7 @@ export function estimateMockCost(request, solarResult) {
       },
       {
         code: 'cost-model',
-        message: 'Planning assumptions: $2.50 US/watt DC installation, $15 US/kW DC/year maintenance, 25-year analysis period, and 25 percent of installation cost for inverter replacement.',
+        message: '$2.50 US/watt DC estimated installation cost, $15 US/kW DC/year maintenance, a 25-year analysis period, and inverter replacement at 25 percent of installation cost.',
       },
     ],
     warnings: [

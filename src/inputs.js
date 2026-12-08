@@ -4,6 +4,7 @@ export const DEFAULTS = Object.freeze({
   panelAreaSqFt: 65.4 * 39.4 / 144,
   roofAreaReserveFraction: 0.10,
   roofAzimuthDeg: 180,
+  electricityPriceUsdPerKwh: 0.1723,
 });
 
 export class InputError extends Error {
@@ -62,7 +63,6 @@ export function buildEstimateRequest(raw, location) {
   const ratedPowerWattsDc = number('ratedPowerWattsDc', 'panel rating in watts DC', { positive: true, fallback: DEFAULTS.ratedPowerWattsDc });
   const areaSqFt = number('panelAreaSqFt', 'panel area in square feet', { positive: true, fallback: DEFAULTS.panelAreaSqFt });
   const electricityPriceUsdPerKwh = number('electricityPriceUsdPerKwh', 'electricity price in U.S. dollars per kWh', { min: 0, optional: true });
-  const installationCostUsd = number('installationCostUsd', 'installation cost in U.S. dollars', { min: 0, optional: true });
   // Capacity guard only. Panel counts and system sizing belong to the solar module.
   if (usableRoofAreaSqFt > 0 && areaSqFt > 0 && usableRoofAreaSqFt * (1 - DEFAULTS.roofAreaReserveFraction) < areaSqFt) {
     errors.push({ code: 'roof-under-capacity', field: 'usableRoofAreaSqFt', message: 'No panel fits in this usable roof area after the 10 percent reserve. Increase usable area or check the panel area in square feet.' });
@@ -73,9 +73,12 @@ export function buildEstimateRequest(raw, location) {
   if (!String(raw.roofAzimuthDeg ?? '').trim()) assumptions.push({ code: 'south-facing-roof', message: 'Unknown roof azimuth assumed south-facing at 180 degrees clockwise from north.' });
   if (!String(raw.ratedPowerWattsDc ?? '').trim()) assumptions.push({ code: 'typical-panel-power', message: 'Panel rating defaults to 400 watts DC.' });
   if (!String(raw.panelAreaSqFt ?? '').trim()) assumptions.push({ code: 'typical-panel-area', message: 'Panel area uses 65.4 inches × 39.4 inches converted to square feet.' });
+  if (electricityPriceUsdPerKwh === DEFAULTS.electricityPriceUsdPerKwh) assumptions.push({
+    code: 'default-electricity-price',
+    message: 'The prefilled electricity price is $0.1723 US/kWh, based on the U.S. residential average for 2025 (17.23 cents/kWh) reported by EIA. This national average is editable and may differ from your utility rate.',
+  });
   const costs = {};
   if (electricityPriceUsdPerKwh !== undefined) costs.electricityPriceUsdPerKwh = electricityPriceUsdPerKwh;
-  if (installationCostUsd !== undefined) costs.installationCostUsd = installationCostUsd;
   return { ok: true, request: {
     location: validatedLocation,
     building: { type, usableRoofAreaSqFt, roofTiltDeg, roofAzimuthDeg, shading },

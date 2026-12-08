@@ -19,7 +19,7 @@ async function test(name, fn) {
 
 const orem = { latitudeDeg: 40.2969, longitudeDeg: -111.6946, countryCode: 'US', label: 'Orem, Utah, United States' };
 const omaha = { latitudeDeg: 41.2565, longitudeDeg: -95.9345, countryCode: 'US', label: 'Omaha, Nebraska, United States' };
-const base = { buildingType: 'residential', usableRoofAreaSqFt: '700', roofTiltDeg: '40', roofAzimuthDeg: '90', shading: 'light', panelOption: 'typical', ratedPowerWattsDc: '400', panelAreaSqFt: '', electricityPriceUsdPerKwh: '0.15', installationCostUsd: '' };
+const base = { buildingType: 'residential', usableRoofAreaSqFt: '700', roofTiltDeg: '40', roofAzimuthDeg: '90', shading: 'light', panelOption: 'typical', ratedPowerWattsDc: '400', panelAreaSqFt: '', electricityPriceUsdPerKwh: '0.15' };
 const warehouse = { ...base, buildingType: 'warehouse', usableRoofAreaSqFt: '3000', roofTiltDeg: '2.5', roofAzimuthDeg: '180' };
 const providerPlace = location => ({ lat: String(location.latitudeDeg), lon: String(location.longitudeDeg), address: { country_code: location.countryCode.toLowerCase() }, display_name: location.label });
 
@@ -71,7 +71,7 @@ const invalidCases = [
   ['negative tilt', 'roofTiltDeg', '-1'], ['tilt above limit', 'roofTiltDeg', '91'], ['missing tilt', 'roofTiltDeg', ''],
   ['zero-watt panel', 'ratedPowerWattsDc', '0'], ['negative panel rating', 'ratedPowerWattsDc', '-400'],
   ['negative azimuth', 'roofAzimuthDeg', '-1'], ['azimuth above limit', 'roofAzimuthDeg', '361'],
-  ['negative electricity price', 'electricityPriceUsdPerKwh', '-0.15'], ['negative installation cost', 'installationCostUsd', '-1'],
+  ['negative electricity price', 'electricityPriceUsdPerKwh', '-0.15'],
   ['zero panel area', 'panelAreaSqFt', '0'], ['invalid shading', 'shading', 'partial'], ['invalid building', 'buildingType', 'unknown'],
   ['invalid panel option', 'panelOption', 'unknown'], ['infinite roof area', 'usableRoofAreaSqFt', 'Infinity'],
   ['partial number', 'roofTiltDeg', '40abc'], ['hexadecimal', 'roofTiltDeg', '0x20'],
@@ -93,7 +93,13 @@ await test('Defaults disclosed, optional costs omitted, explicit zero costs reta
   equal(defaults.request.building.roofAzimuthDeg, 180);
   equal(defaults.request.assumptions.map(item => item.code), ['south-facing-roof', 'typical-panel-power', 'typical-panel-area']);
   equal(defaults.request.costs, {});
-  equal(buildEstimateRequest({ ...base, electricityPriceUsdPerKwh: '0', installationCostUsd: '0' }, orem).request.costs, { electricityPriceUsdPerKwh: 0, installationCostUsd: 0 });
+  const defaultPrice = buildEstimateRequest({
+    ...base,
+    electricityPriceUsdPerKwh: String(DEFAULTS.electricityPriceUsdPerKwh),
+  }, orem);
+  assert(defaultPrice.ok);
+  assert(defaultPrice.request.assumptions.some(item => item.code === 'default-electricity-price'));
+  equal(buildEstimateRequest({ ...base, electricityPriceUsdPerKwh: '0' }, orem).request.costs, { electricityPriceUsdPerKwh: 0 });
 });
 await test('Boundary tilt and azimuth accepted; custom panel overrides preserved', () => {
   for (const roofTiltDeg of ['0', '90']) for (const roofAzimuthDeg of ['0', '360']) assert(buildEstimateRequest({ ...base, roofTiltDeg, roofAzimuthDeg }, orem).ok);
@@ -307,7 +313,7 @@ await test('An address supplied without a city still prioritizes house and stree
 });
 
 const html = (await (await fetch('../index.html')).text()).replace('<script type="module" src="src/main.js"></script>', '').replace('<head>', '<head><base href="/">');
-const ids = { buildingType: 'building-type', usableRoofAreaSqFt: 'roof-area', roofTiltDeg: 'roof-tilt', roofAzimuthDeg: 'roof-azimuth', shading: 'shading', panelOption: 'panel-option', ratedPowerWattsDc: 'panel-power', panelAreaSqFt: 'panel-area', electricityPriceUsdPerKwh: 'electricity-price', installationCostUsd: 'installation-cost' };
+const ids = { buildingType: 'building-type', usableRoofAreaSqFt: 'roof-area', roofTiltDeg: 'roof-tilt', roofAzimuthDeg: 'roof-azimuth', shading: 'shading', panelOption: 'panel-option', ratedPowerWattsDc: 'panel-power', panelAreaSqFt: 'panel-area', electricityPriceUsdPerKwh: 'electricity-price' };
 async function fixture(overrides = {}) {
   const frame = document.createElement('iframe');
   frame.title = 'Input module under test';
@@ -330,6 +336,13 @@ async function fixture(overrides = {}) {
   const choose = async () => { await search(); $('search-results').querySelector('button').click(); };
   return { root, $, submit, input, fill, search, choose, requests, handlers };
 }
+
+await test('Prefills the EIA electricity price and removes installation cost input', async () => {
+  const f = await fixture();
+  equal(f.$('electricity-price').value, String(DEFAULTS.electricityPriceUsdPerKwh));
+  equal(DEFAULTS.electricityPriceUsdPerKwh, 0.1723);
+  equal(f.$('installation-cost'), null);
+});
 
 for (const [name, raw, location] of [['VC-1 Orem', base, orem], ['VC-2 Omaha', warehouse, omaha]]) await test(`${name}: complete form handoff and repeated submission`, async () => {
   const f = await fixture({ provider: { search: async () => [location] } });

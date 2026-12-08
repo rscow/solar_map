@@ -41,19 +41,6 @@ export function estimateCosts(request, solarResult) {
     );
   }
 
-  if (Object.hasOwn(request.costs, 'installationCostUsd')) {
-    const suppliedInstallationCost = request.costs.installationCostUsd;
-    if (
-      !Number.isFinite(suppliedInstallationCost) ||
-      suppliedInstallationCost < 0
-    ) {
-      throw new CostEstimateError(
-        'invalid-cost-input',
-        'Enter a nonnegative installation cost in U.S. dollars.',
-      );
-    }
-  }
-
   if (Object.hasOwn(request.costs, 'electricityPriceUsdPerKwh')) {
     const suppliedPrice = request.costs.electricityPriceUsdPerKwh;
     if (!Number.isFinite(suppliedPrice) || suppliedPrice < 0) {
@@ -64,13 +51,10 @@ export function estimateCosts(request, solarResult) {
     }
   }
 
-  const installationCostUsd = Object.hasOwn(request.costs, 'installationCostUsd')
-    ? request.costs.installationCostUsd
-    : (
-        solarResult.systemCapacityKwDc *
-        1_000 *
-        COST_ASSUMPTIONS.installationUsdPerWattDc
-      );
+  const installationCostUsd =
+    solarResult.systemCapacityKwDc *
+    1_000 *
+    COST_ASSUMPTIONS.installationUsdPerWattDc;
 
   const maintenanceCostUsd =
     COST_ASSUMPTIONS.analysisPeriodYears *
@@ -86,9 +70,7 @@ export function estimateCosts(request, solarResult) {
   const assumptions = [
     {
       code: 'cost-model',
-      message: Object.hasOwn(request.costs, 'installationCostUsd')
-        ? 'Planning assumptions: supplied installation cost, $15 US/kW DC/year maintenance, 25-year analysis period, and 25 percent of installation cost for inverter replacement.'
-        : 'Planning assumptions: $2.50 US/watt DC installation, $15 US/kW DC/year maintenance, 25-year analysis period, and 25 percent of installation cost for inverter replacement.',
+      message: '$2.50 US/watt DC estimated installation cost, $15 US/kW DC/year maintenance, a 25-year analysis period, and inverter replacement at 25 percent of installation cost.',
     },
     {
       code: 'lifetime-cost-definition',

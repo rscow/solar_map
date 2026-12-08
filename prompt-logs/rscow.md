@@ -314,3 +314,10 @@
 
 **Summary of response:** Traced the message to a non-JSON response from the solar estimate endpoint. Improved the error to include the HTTP status and content type, documented that a static server cannot run the Vercel function, and added a regression test.
 **Files changed:** src/solar.js, tests/solar.test.js, README.md, prompt-logs/rscow.md
+
+## 2026-12-07 22:10 (local time)
+**Prompt:**
+> can we add a default electricity price? can we also have the installation cost be one of the results and not an input that the user puts in?
+
+**Summary of response:** Added an editable default electricity price based on the 2025 EIA U.S. residential average, removed installation cost from user inputs, and kept estimated installation cost in the results. Updated contracts, documentation, and focused validation coverage.
+**Files changed:** AGENTS.md, README.md, index.html, spec.md, src/app.js, src/inputs.js, src/costs.js, src/mock-estimates.js, tests/costs.test.js, tests/validation.js, prompt-logs/rscow.md
