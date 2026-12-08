@@ -95,3 +95,10 @@
 
 **Summary of response:** Added a cost contract module and wired it into the live solar results display, including VC-1 and VC-2 cost regression tests and visible assumptions and uncertainty.
 **Files changed:** src/costs.js, src/main.js, tests/costs.test.js, tests/validation.js, prompt-logs/dvlucas.md
+
+## 2026-12-07 21:09 (local time)
+**Prompt:**
+> Review the location and input module against the Location and Building input rules in spec.md and the Close address matches tests. Tell me what is missing or failing before changing anything.
+
+**Summary of response:** Reviewed the location, address-search, input-validation, and close-address-match implementation against the specification and ran the deterministic browser suite. No code or specification changes were made.
+**Files changed:** prompt-logs/dvlucas.md
