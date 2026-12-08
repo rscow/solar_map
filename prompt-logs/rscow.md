@@ -328,3 +328,10 @@
 
 **Summary of response:** Rewrote the README to lead with the app’s purpose and intended users, summarize its estimates and limitations, and keep only essential setup, privacy, and validation guidance.
 **Files changed:** README.md, prompt-logs/rscow.md
+
+## 2026-12-07 22:22 (local time)
+**Prompt:**
+> i want to add an agent skill to improve the design of the web app. walk me through how i can do that. do not write code yet
+
+**Summary of response:** Explained how to add a repository-level Copilot agent skill for this app’s UI design work, what guidance it should contain, and how to verify Copilot discovers it. No skill or application code was created.
+**Files changed:** prompt-logs/rscow.md
