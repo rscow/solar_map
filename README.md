@@ -1,3 +1,8 @@
+# IMPORTANT 
+OPEN WITH THIS LINK: https://solarmap-ivory.vercel.app/ 
+Our app uses an API, so the static server does not function. If you try to open using the link on GitHub, it will not estimate anything and you will get an error. 
+
+
 # Solar Map
 
 Solar Map is a U.S. rooftop-solar screening app. Choose a location, enter basic roof details, and get an estimate of solar production, system size, panel configuration, and approximate costs and savings.
