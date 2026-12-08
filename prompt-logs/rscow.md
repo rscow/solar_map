@@ -356,3 +356,12 @@
 
 **Summary of response:** Applied the Solar Map design skill by clarifying the location-to-estimate steps, giving the annual production output visual priority, making assumptions expandable while keeping key caveats visible, and adjusting result navigation for desktop and mobile.
 **Files changed:** index.html, styles.css, src/app.js, src/main.js, prompt-logs/rscow.md
+
+## 2026-12-07 22:41 (local time)
+**Prompt:**
+> i need the app to be able to work in my browser. i get the error message:
+>
+> "The solar estimate endpoint returned a non-JSON response (HTTP 405; unknown content type). For local testing, use "npx vercel dev"; a static file server does not run the /api/pvwatts function. Your inputs are preserved; correct them or retry."
+
+**Summary of response:** Found the app was being served by a static server, refreshed the linked Vercel Development environment cache, and started Vercel Dev. Verified the browser app loads and the API route returns JSON for its method and validation responses without making live PVWatts requests.
+**Files changed:** .vercel/.env.development.local, .vercel/project.json, prompt-logs/rscow.md
