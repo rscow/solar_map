@@ -9,7 +9,7 @@
   <script type="module" src="src/main.js"></script>
 </head>
 <body>
-  <a class="skip-link" href="#roof-area">Skip to roof inputs</a>
+  <a class="skip-link" href="#address">Skip to estimate form</a>
   <header class="site-header">
     <a class="brand" href="./" aria-label="Solar Map home"><span class="sun" aria-hidden="true">☀</span> Solar Map</a>
     <span class="header-note">A clearer starting point for rooftop solar</span>
@@ -17,9 +17,9 @@
   </header>
   <main class="workspace">
     <aside class="input-panel" aria-label="Location and roof inputs">
-      <div class="intro"><p class="eyebrow">EXPLORE YOUR ROOF</p><h1>Start with your place.</h1><p>Choose a location and tell us about your usable roof.</p></div>
+      <div class="intro"><p class="eyebrow">ROOFTOP SOLAR SCREENING</p><h1>See what's possible on your roof.</h1><p>Choose a U.S. location, add a few roof details, and explore a solar estimate.</p></div>
       <section aria-labelledby="location-heading">
-        <h2 id="location-heading">Location</h2>
+        <h2 id="location-heading"><span class="step-number" aria-hidden="true">01</span> Location</h2>
         <form id="search-form" novalidate autocomplete="off">
           <label for="address">U.S. address or place</label>
           <div class="search-row"><input id="address" name="address" type="search" placeholder="Street address, city, state" aria-describedby="address-error search-note"><button id="search-button" type="submit">Find</button></div>
@@ -42,7 +42,7 @@
       </section>
       <form id="estimate-form" novalidate autocomplete="off">
         <section aria-labelledby="roof-heading">
-          <h2 id="roof-heading">Your roof</h2>
+          <h2 id="roof-heading"><span class="step-number" aria-hidden="true">02</span> Roof details</h2>
           <p class="hint">Enter roof properties yourself. The map does not detect roof geometry.</p>
           <label for="building-type">Building type</label>
           <select id="building-type" name="buildingType" aria-describedby="building-type-error"><option value="">Choose building type</option><option value="residential">Residential</option><option value="commercial">Commercial</option><option value="warehouse">Warehouse</option><option value="other">Other</option></select><p id="building-type-error" class="field-error"></p>
@@ -56,7 +56,7 @@
           <select id="shading" name="shading" aria-describedby="shading-error"><option value="">Choose shading level</option><option value="none">None</option><option value="light">Light</option><option value="medium">Medium</option><option value="heavy">Heavy</option></select><p id="shading-error" class="field-error"></p>
         </section>
         <section aria-labelledby="system-heading">
-          <h2 id="system-heading">Panel and electricity price</h2>
+          <h2 id="system-heading"><span class="step-number" aria-hidden="true">03</span> Panel and electricity</h2>
           <label for="panel-option">Panel option</label>
           <select id="panel-option" name="panelOption" aria-describedby="panel-option-error"><option value="typical">Typical panel</option><option value="custom">Custom panel specifications</option></select><p id="panel-option-error" class="field-error"></p>
           <p class="hint">Typical panel: 400 watts DC, 65.4 inches × 39.4 inches. Optional overrides below use these defaults when blank.</p>
@@ -66,16 +66,16 @@
           </div>
           <label for="electricity-price">Electricity price (U.S. dollars per kWh)</label><input id="electricity-price" name="electricityPriceUsdPerKwh" type="text" inputmode="decimal" aria-describedby="electricity-price-hint electricity-price-error"><p id="electricity-price-hint" class="hint">Prefilled at $0.1723 US/kWh, the EIA's 2025 U.S. residential average. Edit it to match your utility rate, or clear it to omit savings.</p><p id="electricity-price-error" class="field-error"></p>
         </section>
-        <div class="submit-area"><p id="input-error-summary" class="field-error" role="alert"></p><button id="estimate-button" class="primary" type="submit">Prepare estimate</button><p class="hint">Planning estimates only. Not an engineering design or installer quote.</p></div>
+        <div class="submit-area"><p id="input-error-summary" class="field-error" role="alert"></p><button id="estimate-button" class="primary" type="submit">Estimate this roof</button><p class="hint">Planning estimates only. Not an engineering design or installer quote.</p></div>
       </form>
     </aside>
     <section class="map-panel" aria-label="Location map and selection">
-      <div class="map-heading"><div><p class="eyebrow">FIND YOUR STARTING POINT</p><h2>A place for solar.</h2></div><span class="map-caption">Select a roof location on the map</span></div>
+      <div class="map-heading"><div><p class="eyebrow">STEP 01 · YOUR LOCATION</p><h2>Pinpoint your place.</h2></div><span class="map-caption">Select a roof location on the map</span></div>
       <div id="map" aria-label="Interactive location map"></div>
       <div id="map-message" class="map-message" role="status">Loading the map…</div>
       <button id="retry-map" class="secondary retry-map" type="button" hidden>Retry map</button>
       <div class="selection-card"><span class="selection-dot" aria-hidden="true"></span><div><p class="eyebrow">SELECTED LOCATION</p><p id="selected-location">Your location will appear here.</p><p id="selected-coordinates" class="hint"></p></div></div>
-      <section class="handoff-card" aria-labelledby="handoff-heading"><div class="handoff-icon" aria-hidden="true">↗</div><div><h2 id="handoff-heading">Your solar estimate.</h2><p id="request-status" role="status" aria-live="polite">Choose a U.S. location and enter roof details to estimate panel count, system size, and annual solar production.</p><div id="solar-result" hidden></div></div></section>
+      <section class="handoff-card" aria-labelledby="handoff-heading"><div class="handoff-icon" aria-hidden="true">☀</div><div class="handoff-content"><p class="eyebrow">YOUR ROOFTOP SNAPSHOT</p><h2 id="handoff-heading">Your solar estimate</h2><p id="request-status" role="status" aria-live="polite">Choose a U.S. location and enter roof details to see estimated annual production, system size, and costs.</p><div id="solar-result" tabindex="-1" hidden></div></div></section>
     </section>
   </main>
   <noscript><p>Enable JavaScript to select a location and validate roof inputs.</p></noscript>

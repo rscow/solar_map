@@ -17,11 +17,12 @@ try {
     generation++;
     result.replaceChildren();
     result.hidden = true;
-    status.textContent = 'Inputs changed. Prepare estimate again to calculate with the updated values.';
+    status.textContent = 'Inputs changed. Select "Estimate this roof" to update the results.';
   });
 
-  function addResultRow(list, label, value) {
+  function addResultRow(list, label, value, className = '') {
     const row = document.createElement('div');
+    row.className = className;
     const term = document.createElement('dt');
     const description = document.createElement('dd');
     term.textContent = label;
@@ -33,29 +34,14 @@ try {
   function renderSolarResult(solarEstimate, costEstimate, request) {
     const list = document.createElement('dl');
     list.className = 'solar-results';
-    addResultRow(list, 'Panel count', `${solarEstimate.panelCount} panels`);
-    addResultRow(list, 'System size', `${solarEstimate.systemCapacityKwDc.toFixed(1)} kW DC`);
-    addResultRow(list, 'Entered roof tilt', `${request.building.roofTiltDeg} degrees`);
-    addResultRow(
-      list,
-      'Roof azimuth used for production',
-      `${request.building.roofAzimuthDeg} degrees clockwise from north`,
-    );
-    addResultRow(
-      list,
-      'Recommended panel tilt',
-      `${solarEstimate.tiltOptimization.recommendedTiltDeg} degrees`,
-    );
-    addResultRow(
-      list,
-      'Recommended panel azimuth',
-      `${solarEstimate.azimuthOptimization.recommendedAzimuthDeg} degrees clockwise from north`,
-    );
     addResultRow(
       list,
       'Annual AC production',
       `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(solarEstimate.annualAcKwh)} kWh/year`,
+      'solar-result-primary',
     );
+    addResultRow(list, 'System size', `${solarEstimate.systemCapacityKwDc.toFixed(1)} kW DC`);
+    addResultRow(list, 'Panel count', `${solarEstimate.panelCount} panels`);
     addResultRow(
       list,
       'Installation cost',
@@ -73,12 +59,28 @@ try {
         `$${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(costEstimate.annualBillSavingsUsdPerYear)} US/year`,
       );
     }
+    addResultRow(list, 'Entered roof tilt', `${request.building.roofTiltDeg} degrees`);
+    addResultRow(
+      list,
+      'Roof azimuth used for production',
+      `${request.building.roofAzimuthDeg} degrees clockwise from north`,
+    );
+    addResultRow(
+      list,
+      'Recommended panel tilt',
+      `${solarEstimate.tiltOptimization.recommendedTiltDeg} degrees`,
+    );
+    addResultRow(
+      list,
+      'Recommended panel azimuth',
+      `${solarEstimate.azimuthOptimization.recommendedAzimuthDeg} degrees clockwise from north`,
+    );
     addResultRow(list, 'Weather source', solarEstimate.weatherDataSource);
     addResultRow(list, 'Model', `PVWatts V${solarEstimate.modelVersion}`);
 
     const note = document.createElement('p');
     note.className = 'hint solar-result-note';
-    note.textContent = 'PVWatts/NSRDB planning estimate with an uncertainty notice. Results are not production guarantees, engineering designs, or installer quotes. Annual production uses the entered roof orientation. Tilt candidates are compared facing south; azimuth candidates are then compared at the recommended tilt. Physical roof, structural, and mounting suitability are not assessed; ask a qualified installer to verify the recommended configuration.';
+    note.textContent = 'Annual production is a single NSRDB TMY point estimate, not a guarantee. Costs are planning estimates, not quotes. Panel recommendations are modeled; physical roof, structural, and mounting suitability are not assessed. Confirm any recommended configuration with a qualified installer.';
     const tiltComparison = document.createElement('details');
     const tiltSummary = document.createElement('summary');
     tiltSummary.textContent = 'Tilt comparison (annual AC production)';
@@ -106,7 +108,11 @@ try {
       item.textContent = assumption.message;
       assumptions.append(item);
     }
-    result.replaceChildren(list, note, tiltComparison, azimuthComparison, assumptions);
+    const assumptionsDetails = document.createElement('details');
+    const assumptionsSummary = document.createElement('summary');
+    assumptionsSummary.textContent = 'Assumptions and estimate details';
+    assumptionsDetails.append(assumptionsSummary, assumptions);
+    result.replaceChildren(list, note, tiltComparison, azimuthComparison, assumptionsDetails);
 
     const allWarnings = [...solarEstimate.warnings, ...costEstimate.warnings];
     if (allWarnings.length > 0) {
@@ -121,6 +127,11 @@ try {
     }
 
     result.hidden = false;
+    result.focus({ preventScroll: true });
+    result.closest('.handoff-card').scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    });
   }
 
   mountLocationInputs({

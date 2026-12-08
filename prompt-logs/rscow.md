@@ -349,3 +349,10 @@
 
 **Summary of response:** Created a repository-specific Copilot skill focused on a distinctive, polished Solar Map experience, an intuitive location-to-estimate flow, prominent results, accessible responsive design, and preserving the app's assumptions and behavior.
 **Files changed:** .github/skills/solar-map-design/SKILL.md, prompt-logs/rscow.md
+
+## 2026-12-07 22:30 (local time)
+**Prompt:**
+> Use the skill to polish the web app
+
+**Summary of response:** Applied the Solar Map design skill by clarifying the location-to-estimate steps, giving the annual production output visual priority, making assumptions expandable while keeping key caveats visible, and adjusting result navigation for desktop and mobile.
+**Files changed:** index.html, styles.css, src/app.js, src/main.js, prompt-logs/rscow.md

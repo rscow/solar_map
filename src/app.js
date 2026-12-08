@@ -23,7 +23,7 @@ export function mountLocationInputs({ provider, mapFactory, config, root = docum
     root.querySelectorAll('[aria-invalid]').forEach(element => element.removeAttribute('aria-invalid'));
   }
   function invalidateRequest() {
-    $('request-status').textContent = 'Inputs changed. Prepare estimate again to calculate with the updated values.';
+    $('request-status').textContent = 'Inputs changed. Select "Estimate this roof" to update the results.';
     $('estimate-form').dispatchEvent(new CustomEvent('solar-map:request-invalidated', { bubbles: true }));
   }
   function clearSelection(message = 'Location changed. Find and select an address or verify your coordinates.') {
