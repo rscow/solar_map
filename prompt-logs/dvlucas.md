@@ -81,3 +81,10 @@
 
 **Summary of response:** Connected the form to a deterministic mock solar/cost handoff using VC-1 values, with assumptions and a planning-estimate notice; no live provider calls.
 **Files changed:** src/app.js, src/main.js, src/mock-estimates.js, tests/validation.js, prompt-logs/dvlucas.md
+
+## 2026-12-07 21:02 (local time)
+**Prompt:**
+> Build the PVWatts proxy at api/pvwatts exactly as described in the Data and Availability section of spec.md, and the solar estimate module that computes panel count, system size, the tilt and azimuth candidate searches, and the recommendations. Keep the provider behind a module boundary so I can test it with mocked responses. Add tests for the PVWatts proxy cases in the validation plan.
+
+**Summary of response:** Verified the existing PVWatts proxy and solar module against the specification, reviewed mocked test coverage, added invalid-upstream-JSON and tied-azimuth tests, and switched the form handoff from the mock solar module to the live provider-boundary module. No cost calculation module was implemented.
+**Files changed:** src/main.js, tests/pvwatts.test.js, tests/solar.test.js, prompt-logs/dvlucas.md

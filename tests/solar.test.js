@@ -162,3 +162,23 @@ test('rejects an incomplete or inconsistent provider azimuth recommendation', as
     error => error instanceof SolarEstimateError && error.code === 'invalid-provider-response',
   );
 });
+
+test('accepts the smallest azimuth when candidate production ties', async () => {
+  const tiedAzimuthOptimization = {
+    recommendedAzimuthDeg: 0,
+    tiltDeg: 40,
+    candidates: Array.from({ length: 12 }, (_, index) => ({
+      azimuthDeg: index * 30,
+      tiltDeg: 40,
+      annualAcKwh: 12_000,
+    })),
+  };
+
+  const result = await estimateSolar(request(), {
+    fetchImpl: async () => providerResponse({
+      azimuthOptimization: tiedAzimuthOptimization,
+    }),
+  });
+
+  assert.equal(result.azimuthOptimization.recommendedAzimuthDeg, 0);
+});

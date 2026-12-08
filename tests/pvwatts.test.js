@@ -446,3 +446,20 @@ test('reports provider timeouts explicitly', async t => {
   assert.equal(response.statusCode, 504);
   assert.equal(response.body.error, 'provider_timeout');
 });
+
+test('reports invalid JSON from PVWatts explicitly', async t => {
+  withApiKey(t, 'test-key');
+  withFetch(t, async () => ({
+    ok: true,
+    status: 200,
+    json: async () => {
+      throw new SyntaxError('invalid JSON');
+    },
+  }));
+  const response = createResponse();
+
+  await pvwattsHandler(validRequest(), response);
+
+  assert.equal(response.statusCode, 502);
+  assert.equal(response.body.error, 'invalid_provider_response');
+});

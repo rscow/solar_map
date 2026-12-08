@@ -1,7 +1,8 @@
 import { mountLocationInputs } from './app.js';
 import { createLocationProvider } from './location.js';
 import { createMap } from './map.js';
-import { estimateMockCost, estimateMockSolar } from './mock-estimates.js';
+import { estimateMockCost } from './mock-estimates.js';
+import { estimateSolar, SolarEstimateError } from './solar.js';
 
 try {
   const response = await fetch('./config.json', { cache: 'no-store' });
@@ -77,7 +78,7 @@ try {
 
     const note = document.createElement('p');
     note.className = 'hint solar-result-note';
-    note.textContent = 'Deterministic mock planning estimate. No live PVWatts or NSRDB provider was called. Annual production uses the entered roof orientation. Tilt candidates are compared facing south; azimuth candidates are then compared at the recommended tilt. Physical roof, structural, and mounting suitability are not assessed; ask a qualified installer to verify the recommended configuration.';
+    note.textContent = 'PVWatts/NSRDB planning estimate. Annual production uses the entered roof orientation. Tilt candidates are compared facing south; azimuth candidates are then compared at the recommended tilt. Physical roof, structural, and mounting suitability are not assessed; ask a qualified installer to verify the recommended configuration.';
     const tiltComparison = document.createElement('details');
     const tiltSummary = document.createElement('summary');
     tiltSummary.textContent = 'Tilt comparison (annual AC production)';
@@ -130,21 +131,26 @@ try {
       const currentGeneration = ++generation;
       result.replaceChildren();
       result.hidden = true;
-      status.textContent = 'Preparing deterministic mock results…';
+      status.textContent = 'Calculating the PVWatts estimate…';
 
-      try {
-        const solarEstimate = estimateMockSolar(request);
-        const costEstimate = estimateMockCost(request, solarEstimate);
-        if (currentGeneration !== generation) return;
-        renderSolarResult(solarEstimate, costEstimate, request);
-        status.textContent = 'Mock planning estimate ready. This is deterministic sample data, not a live PVWatts or NSRDB estimate.';
-      } catch (error) {
-        if (currentGeneration !== generation) return;
-        result.replaceChildren();
-        result.hidden = true;
-        console.error('Unexpected mock-estimate failure.', error);
-        status.textContent = `${error.message} Your inputs are preserved; correct them or retry.`;
-      }
+      estimateSolar(request)
+        .then(solarEstimate => {
+          if (currentGeneration !== generation) return;
+          const costEstimate = estimateMockCost(request, solarEstimate);
+          renderSolarResult(solarEstimate, costEstimate, request);
+          status.textContent = 'Solar planning estimate ready. Physical roof suitability is not assessed; costs remain planning estimates, not quotes.';
+        })
+        .catch(error => {
+          if (currentGeneration !== generation) return;
+          result.replaceChildren();
+          result.hidden = true;
+          if (error instanceof SolarEstimateError) {
+            status.textContent = `${error.message} Your inputs are preserved; correct them or retry.`;
+          } else {
+            console.error('Unexpected solar-estimate failure.', error);
+            status.textContent = 'An unexpected solar-estimate error occurred. Your inputs are preserved; retry the estimate.';
+          }
+        });
     },
   });
 } catch {
